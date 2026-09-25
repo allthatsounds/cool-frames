@@ -12,7 +12,7 @@ divergences found afterwards. The comparative benchmark of 2026-09-19 added
 seventeen more, all fixed, and one still open (PGHI's heap integration, a
 speed item); both lists are in the section of that name below, with two
 LTFAT discrepancies found while fixing them. A comparison of
-`filterbankconstphase` with LTFAT's on 2026-09-25 added seven, all fixed. The three reporting defects the
+`filterbankconstphase` with LTFAT's on 2026-09-25 added eight, all fixed. The three reporting defects the
 coverage pass pinned rather than fixed are fixed too.
 
 Legend: **FIXED** — corrected and covered by the test suite · **OPEN** — verified,
@@ -644,6 +644,7 @@ Spectral convergence (SC) is over five banks and ten signals at 16 kHz.
 | L5 | `filters/_waveletfilters.py`, `phase/_constphase.py` | Wavelet filters carried no `fs` (complements the normalised 2.0); the signal path read `fs` from `g[0]` | `fs` in Hz on every filter; explicit `fs`, else the filters' agreed one. Signal-path PGHI on a wavelet bank -4 → -32 dB |
 | L6 | `torch/phase/_fbphasegradfrommag.py` | Per-coefficient Python loop; float32 neighbour positions | vectorised, bit-identical to NumPy in float64, about 300x faster (1.4 s → 5 ms); positions float64 |
 | L7 | CI | `ruff check` and `ruff format --check` failed at `77ebf4d` | clean |
+| L8 | `filters/_wavelet.py` | The equivalent Cauchy order behind `info["tfr"]` (LTFAT's `wpghi_findalpha`) was not ported: `tfr` = 0 on every channel of Morlet and spline banks | ported; within 5e-5 of a brute-force bandwidth match; magnitude-path NaN phases 80-94 % → none, SC -19 to -29 dB on two speech signals, with `tfr` scaled by 1/2 or 2 costing 3-12 dB |
 
 ## Minor, recorded for completeness
 

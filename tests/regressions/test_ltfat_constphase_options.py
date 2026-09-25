@@ -62,6 +62,12 @@ for the defects found while comparing the two (2026-09-25).
    signal path uses an explicit ``fs`` first, then the filters' own, which
    must agree.
 
+7. ``waveletfilters`` computes each channel's ``tfr`` from an equivalent
+   Cauchy order, which LTFAT finds with ``wpghi_findalpha`` for every wavelet
+   but the Cauchy one.  The port left it undefined, so ``info['tfr']`` was 0
+   on every channel of a Morlet or spline bank and 80-94 % of the
+   magnitude-path phases were NaN.  ``wpghi_findalpha``'s search is ported.
+
 Each test fails on 77ebf4d, the commit before these fixes, except those that
 guard what the fixes must not change.
 """
@@ -456,3 +462,64 @@ def test_signal_path_sampling_rate_explicit_first_then_the_filters():
         filterbankconstphase(x, mixed, a, L, fc, rng=0)
     fixed, _ = filterbankconstphase(x, mixed, a, L, fc, rng=0, fs=fs)
     assert all(np.array_equal(u, v) for u, v in zip(ref, fixed))
+
+
+# ---------------------------------------------------------------------------
+# 7. every wavelet type has a time-frequency ratio
+# ---------------------------------------------------------------------------
+
+
+def _width_ratio(y, v, thr=0.2):
+    v = v / v.max()
+    idx = np.flatnonzero(v >= thr)
+    return (y[idx[-1]] - y[idx[0]]) / y[np.argmax(v)]
+
+
+def _cauchy_width_ratio(alpha):
+    order = (alpha - 1) / 2
+    peak = order / (2 * np.pi)
+    y = np.linspace(peak * 1e-3, peak * 4, 400001)
+    lv = order * np.log(y) - 2 * np.pi * y
+    return _width_ratio(y, np.exp(lv - lv.max()))
+
+
+@pytest.mark.parametrize(
+    "wavelet,span,rtol",
+    [
+        (["morlet", 4], 10.0, 1e-3),
+        (["morlet", 2], 10.0, 1e-3),
+        (["fbsp", 4, 2], 3.0, 1e-3),
+        # LTFAT measures these two on an envelope of the sinc power, not on the
+        # response itself; the port follows it
+        (["cplxsp", 4, 2], 3.0, 1e-2),
+        (["analyticsp", 4, 2], 3.0, 1e-2),
+    ],
+)
+def test_equivalent_cauchy_order_matches_the_bandwidth(wavelet, span, rtol):
+    """The Cauchy order a non-Cauchy wavelet's tfr is computed from (LTFAT's
+    wpghi_findalpha) is the one whose width at 0.2 of the peak, relative to
+    the peak frequency, equals the wavelet's -- checked against a brute-force
+    search on sampled responses."""
+    from scipy.optimize import brentq
+
+    from cool_frames.numpy.filters._wavelet import wavelet_generator_func
+
+    fun, _fsupp, _peak, alpha = wavelet_generator_func(wavelet)
+    y = np.linspace(0.0, span, 400001)
+    target = _width_ratio(y, np.abs(np.real(fun(y))))
+    brute = brentq(lambda al: _cauchy_width_ratio(al) - target, 2.5, 5000.0)
+    assert alpha == pytest.approx(brute, rel=rtol)
+
+
+@pytest.mark.parametrize("wavelet", [["morlet", 4], ["fbsp", 4, 2], ["cplxsp", 4, 2]])
+def test_magnitude_path_pghi_works_on_non_cauchy_wavelet_banks(wavelet):
+    """info['tfr'] was 0 on every channel of these banks, and 80-94 % of the
+    magnitude-path phases came out NaN."""
+    fs, Ls = 8000, 8000
+    g, a, fc, L, info = waveletfilters(fs, Ls, fmin=50, bins=12, wavelet=wavelet)
+    tfr = np.asarray(info["tfr"], float)
+    assert np.all(tfr > 0)
+    s = _magnitudes(g, a, L, _signal(fs, Ls))
+    c, _ = filterbankconstphase(s, a, fc, sqtfr=np.sqrt(tfr), fs=fs, rng=0)
+    assert all(np.all(np.isfinite(np.angle(v))) for v in c)
+    assert _sc_db(g, a, L, s, c, Ls) < -15.0

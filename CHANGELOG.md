@@ -1159,6 +1159,21 @@ bit-identical to the NumPy estimator in float64 (the loop differed by up to
 5e-10) and differentiable; its neighbour positions are float64, exact beyond
 the 2**24 samples float32 holds.
 
+**Fixed: `waveletfilters` had no time-frequency ratio for Morlet and spline
+wavelets.** Each channel's `tfr` comes from an equivalent Cauchy order, which
+LTFAT finds with `wpghi_findalpha` for every wavelet but the Cauchy one; the
+port left it undefined, so `info["tfr"]` was 0 on every channel of a
+`'morlet'`, `'fbsp'`, `'analyticsp'` or `'cplxsp'` bank and 80-94 % of the
+magnitude-path phases were NaN. The search is ported; it matches a brute-force
+bandwidth match to 5e-5 (Morlet, B-spline). Magnitude-path PGHI on these
+banks now reaches -19 to -29 dB on two speech signals, and scaling the `tfr`
+by 1/2 or 2 costs 3-12 dB there, so the value is where it should be. `'cauchy'` and `'morse'` keep `alpha`: in LTFAT's parametrisation a Morse
+wavelet's time-bandwidth product `(alpha - 1)/2` does not depend on `gamma`
+(LTFAT's `'morse'` branch passes the order where `wpghi_findalpha` expects
+alpha). That is also why LTFAT's unqualified `'cauchy'`, which is a Morse
+wavelet with `gamma = 3` whatever its documentation says, still gets the right
+`tfr`.
+
 **CI lint was red at `77ebf4d`** (an unsorted import in
 `test_benchmark_findings.py`, two files not formatted); fixed.
 
