@@ -979,8 +979,18 @@ def waveletfilters(
     _infohigh = None
     _a_hp = None
     _a_scal_hp = 1.0
+    # A top wavelet centred at (or above) Nyquist already covers the upper edge.
+    # Appending the complement there added a second channel at fs/2 of a few
+    # bins (5 of 62208 for the default bank at fs = 16 kHz, Ls = 32000) with
+    # the same centre frequency as its neighbour, so every estimator that
+    # divides by the centre-frequency gap between adjacent channels -- the
+    # magnitude-only PGHI gradient among them -- produced NaN, and the heap
+    # carried it into 8-52 % of the phases (five configurations measured).
+    # This was the default configuration (``fmax`` defaults to Nyquist).
+    _top_fc = float(np.max(np.asarray(info["fc"], dtype=float))) if len(gout) else 0.0
     want_highpass = (highpass != "none" and freqrange == "real"
-                     and lowpass != "none" and len(gout) >= 1)
+                     and lowpass != "none" and len(gout) >= 1
+                     and _top_fc < 1.0 - 1e-12)
     if want_highpass:
         wfc = np.asarray(info["fc"], dtype=float).ravel()
         wfsupp = np.asarray(info["fsupp"], dtype=float).ravel()
@@ -1108,15 +1118,23 @@ def waveletfilters(
     # factor can null further bins, but only where the inner channels already
     # attain the maximum, i.e. only where they cover the bin themselves.
     _admissible = None
-    _fsupp_inner_hz = _wav_nbins.astype(float) * fs / L
+    # When the top wavelet is centred at Nyquist no complement is appended
+    # (see ``want_highpass``): that wavelet is the Nyquist edge channel, and
+    # the predictor sees it as one, covering bins ``A_top .. L/2``.
+    _jtop = int(np.argmax(_wav_fc_norm)) if _wav_fc_norm.size else 0
+    _top_is_edge = (_ghigh is None and freqrange == "real" and highpass != "none"
+                    and _wav_fc_norm.size > 0 and _wav_fc_norm[_jtop] >= 1.0 - 1e-12
+                    and int(_wav_A[_jtop]) <= int(L) // 2)
+    _inner = [j for j in range(_wav_A.size) if not (_top_is_edge and j == _jtop)]
+    _fsupp_inner_hz = _wav_nbins[_inner].astype(float) * fs / L
     _fsupp_dc_hz = 0.0
     _fsupp_nyq_hz = 0.0
-    if freqrange == "real" and lowpass == "single" and _ghigh is not None:
+    if freqrange == "real" and lowpass == "single" and (_ghigh is not None or _top_is_edge):
         from ..diagnostics.admissibility import check_admissible
 
         _fc_pred: list[float] = []
         _fsupp_pred: list[float] = []
-        for _A, _W in zip(_wav_A.tolist(), _wav_nbins.tolist()):
+        for _A, _W in zip(_wav_A[_inner].tolist(), _wav_nbins[_inner].tolist()):
             for _f, _s in _bins_to_linear(int(_A), int(_W), fs, L):
                 _fc_pred.append(_f)
                 _fsupp_pred.append(_s)
@@ -1131,16 +1149,20 @@ def waveletfilters(
             _W_dc -= 2
         _fsupp_dc_hz = _W_dc * fs / L
 
-        # Nyquist complement: same prototype, bandwidth 2*(1 - fc_last) in the
-        # fs = 2 convention, centred on fs/2.
-        _jmax = int(np.argmax(_wav_fc_norm))
-        _fsupp_hp, _taper_hp = edge_params_from_geometry(
-            float(_wav_fc_norm[_jmax]), float(_wav_fsupp_raw[_jmax]), 2.0,
-            target="nyquist")
-        _W_hp = max(min_win, round(L * _fsupp_hp / 2.0))
-        _W_hp = _W_hp if _W_hp % 2 else _W_hp + 1
-        if _taper_hp <= 0:                      # plain Hann -> 2 dead bins
-            _W_hp -= 2
+        if _top_is_edge:
+            # the top wavelet itself: bins A_top .. L/2, mirrored about L/2
+            _W_hp = 2 * (int(L) // 2 - int(_wav_A[_jtop])) + 1
+        else:
+            # Nyquist complement: same prototype, bandwidth 2*(1 - fc_last) in
+            # the fs = 2 convention, centred on fs/2.
+            _jmax = int(np.argmax(_wav_fc_norm))
+            _fsupp_hp, _taper_hp = edge_params_from_geometry(
+                float(_wav_fc_norm[_jmax]), float(_wav_fsupp_raw[_jmax]), 2.0,
+                target="nyquist")
+            _W_hp = max(min_win, round(L * _fsupp_hp / 2.0))
+            _W_hp = _W_hp if _W_hp % 2 else _W_hp + 1
+            if _taper_hp <= 0:                      # plain Hann -> 2 dead bins
+                _W_hp -= 2
         _fsupp_nyq_hz = _W_hp * fs / L
 
         _admissible = check_admissible(
@@ -1235,5 +1257,16 @@ def waveletfilters(
         )
 
     fc = (fs / 2) * info["fc"]
+
+    # Every other designer stamps each filter with the sampling rate in Hz.
+    # Here the wavelets carried none and the complements the normalised 2.0 of
+    # their construction, so a consumer that reads ``g[0]["fs"]`` -- the
+    # signal path of ``filterbankconstphase`` does -- took fs = 2 and put every
+    # centre frequency at thousands of times its value: PGHI on this bank
+    # scored -4 dB of spectral convergence where the magnitude path reached
+    # -30 dB.
+    for _gm in gout:
+        if isinstance(_gm, dict):
+            _gm["fs"] = fs
 
     return gout, a_new, fc, L, info

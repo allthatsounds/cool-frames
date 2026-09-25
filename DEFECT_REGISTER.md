@@ -11,7 +11,8 @@ Every defect the audit recorded is now fixed, as are the backend API
 divergences found afterwards. The comparative benchmark of 2026-09-19 added
 seventeen more, all fixed, and one still open (PGHI's heap integration, a
 speed item); both lists are in the section of that name below, with two
-LTFAT discrepancies found while fixing them. The three reporting defects the
+LTFAT discrepancies found while fixing them. A comparison of
+`filterbankconstphase` with LTFAT's on 2026-09-25 added seven, all fixed. The three reporting defects the
 coverage pass pinned rather than fixed are fixed too.
 
 Legend: **FIXED** — corrected and covered by the test suite · **OPEN** — verified,
@@ -625,6 +626,24 @@ Verified against LTFAT 2.6.0 in Octave, not fixed here.
   extending it** (LTFAT's behaviour before 2.x); LTFAT 2.6's `fir2long` uses
   `middlepad(..., 'hp')`, which does not. 5 % on a random 96-tap window;
   none on `firwin` windows whose middle sample is zero.
+
+## Found comparing `filterbankconstphase` with LTFAT, 2026-09-25
+
+Checked against LTFAT 2.6.0's `filterbankconstphase.m`,
+`comp_filterbankconstphase.m` and `libltfat/src/fbheapint.c`. Regression
+tests: `tests/regressions/test_ltfat_constphase_options.py` (fail on
+`77ebf4d`); measurement: `tests/crosslang/constphase_options_study.py`.
+Spectral convergence (SC) is over five banks and ten signals at 16 kHz.
+
+| # | Area | Defect | Was → is |
+|---|---|---|---|
+| L1 | `phase/_constphase.py` | The magnitude path hard-coded LTFAT's `'peakscaling'` and `'wavelet'` against LTFAT's defaults `'naturalscaling'` and `'gabor'`, with no option | options `scaling`, `phasemagrel`, `gderivweight` with LTFAT's defaults, on the gradient estimate; SC better on 28 of 50 pairs, at most 0.28 dB worse on 9, `waveletfilters` 2.0 dB better on average. The heap keeps the unscaled order (LTFAT's scaled order: worse on 28 pairs with exact gradients) |
+| L2 | `phase/_constphase.py` | `heap_pghi` accepted `tol` and ignored it: it integrated through the noise floor from a single seed | below-`tol` coefficients closed, islands seeded at their peak (LTFAT's rule); `tol` may be a descending sequence (LTFAT's multi-pass, `known`/`known_phase`); single `1e-6` kept as the default, LTFAT's `[1e-1, 1e-10]` lost on 20 of 50 pairs |
+| L3 | `phase/_constphase.py`, `phase/_fbphasegradfrommag.py`, torch equivalent | Fractional hops truncated to their numerator (16000/55 → 16000) in the neighbours, the estimator and the heap, on both paths | rational hops throughout; `audfilters(sampling='fractional')` magnitude path on white noise -4.8 → -10.1 dB (integer hops: -9.7 → -10.1 dB) |
+| L4 | `filters/_waveletfilters.py`, `phase/_fbphasegradfrommag.py`, torch equivalent | A Nyquist complement was appended when the top wavelet already sat at Nyquist (the default), duplicating the centre frequency; the estimator divided by the zero gap | no complement there (admissibility predictor treats the top wavelet as the edge; 162 geometries agree with the measured response); a zero-gap side is left out. NaN in 8-52 % of magnitude-path phases → none |
+| L5 | `filters/_waveletfilters.py`, `phase/_constphase.py` | Wavelet filters carried no `fs` (complements the normalised 2.0); the signal path read `fs` from `g[0]` | `fs` in Hz on every filter; explicit `fs`, else the filters' agreed one. Signal-path PGHI on a wavelet bank -4 → -32 dB |
+| L6 | `torch/phase/_fbphasegradfrommag.py` | Per-coefficient Python loop; float32 neighbour positions | vectorised, bit-identical to NumPy in float64, about 300x faster (1.4 s → 5 ms); positions float64 |
+| L7 | CI | `ruff check` and `ruff format --check` failed at `77ebf4d` | clean |
 
 ## Minor, recorded for completeness
 

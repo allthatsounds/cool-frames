@@ -60,7 +60,7 @@ def comp_filterbankneighbors(
 
     Parameters
     ----------
-    a : (M,) int array — hop sizes per channel
+    a : (M,) hop sizes per channel in samples (rational for a fractional bank)
     M : int — number of channels
     N : (M,) int array — number of time frames per channel
     do_real : bool — True for real (non-cyclic) filterbanks
@@ -85,7 +85,9 @@ def comp_filterbankneighbors(
     "no neighbour" as -1 (MATLAB uses 0 after the ``NEIGH = NEIGH - 1``
     adjustment that happens in ``filterbankconstphase.m``).
     """
-    a = np.asarray(a, dtype=int).ravel()
+    # Hops in samples, rational for a fractional bank (LTFAT passes
+    # ``a(:,1)./a(:,2)``).  Casting to int truncated them.
+    a = np.asarray(a, dtype=float).ravel()
     N = np.asarray(N, dtype=int).ravel()
     assert len(a) == M and len(N) == M
 
@@ -366,10 +368,15 @@ def comp_filterbankphasegradfrommag(
             # 'ltfat' is the default because it reproduces the reference
             # implementation bit for bit, which is a coherent policy for a
             # port.  It is not claimed to be more accurate.
+            # A side whose neighbour channel has the same centre frequency
+            # carries no frequency derivative; dividing by its zero gap made
+            # the whole channel NaN, and the heap then spread the NaN into
+            # every phase integrated through it.  Such a side is left out, as
+            # if the neighbour were absent.
             sides = []
-            if m < M - 1:
+            if m < M - 1 and aboveDenom != 0.0:
                 sides.append((tempValAbove + aboveNom) / aboveDenom)
-            if m > 0:
+            if m > 0 and belowDenom != 0.0:
                 sides.append((tempValBelow + belowNom) / belowDenom)
             if not sides:
                 temp[n] = 0.0

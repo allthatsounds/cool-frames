@@ -361,16 +361,24 @@ def test_reassigned_spectrogram_deviation(f0):
 
 
 class TestWaveletEdges:
+    @pytest.mark.parametrize("top", ["nyquist", "below"])
     @pytest.mark.parametrize("sampling", ["regsampling", "fractional"])
     @pytest.mark.parametrize("fs, Ls", [(8000, 4096), (22050, 16000)])
-    def test_complements_are_not_oversampled(self, fs, Ls, sampling):
-        """Was: DC channel N = L (hop 1), Nyquist N = L/2 for a 3-bin support."""
+    def test_complements_are_not_oversampled(self, fs, Ls, sampling, top):
+        """Was: DC channel N = L (hop 1), Nyquist N = L/2 for a 3-bin support.
+
+        With the default ``fmax`` the top wavelet is centred at Nyquist and no
+        Nyquist complement is appended (it used to be, as a second channel at
+        fs/2: test_ltfat_constphase_options.py), so only the DC complement is
+        checked there; ``top='below'`` keeps both."""
         from cool_frames.numpy.filters import waveletfilters
 
-        g, a, _fc, L, info = waveletfilters(fs, Ls, sampling=sampling)
+        kw = {} if top == "nyquist" else dict(fmax=0.4 * fs)
+        g, a, _fc, L, info = waveletfilters(fs, Ls, sampling=sampling, **kw)
         s, N = _supports_and_lengths(g, a, L)
         assert info["painless"] and not np.any(s > N + 1e-9)
-        for m in (0, len(g) - 1):
+        assert np.all(np.diff(_fc) > 0)
+        for m in (0,) if top == "nyquist" else (0, len(g) - 1):
             if sampling == "fractional":
                 assert N[m] == s[m], f"channel {m}: N = {N[m]:.0f} for {s[m]} bins"
             else:
@@ -718,9 +726,9 @@ def test_the_heap_integrates_a_coefficient_from_its_loudest_neighbour():
     # Two channels, two frames, hop 1: (m, n) -> flat index m * 2 + n.
     N, a_int = [2, 2], [1, 1]
     fc_norm = np.array([0.0, 1.0])
-    abss = np.array([1.0, 0.9, 0.8, 0.7])          # seed is (0, 0)
-    tgrad = np.array([0.10, 0.20, 0.30, 0.40])     # varies with channel and
-    fgrad = np.array([0.50, -0.25, 0.75, -0.50])   # frame: the two paths differ
+    abss = np.array([1.0, 0.9, 0.8, 0.7])  # seed is (0, 0)
+    tgrad = np.array([0.10, 0.20, 0.30, 0.40])  # varies with channel and
+    fgrad = np.array([0.50, -0.25, 0.75, -0.50])  # frame: the two paths differ
 
     tgw, fgw = tgrad * np.pi, -fgrad * np.pi
     # (0,0) -> (0,1), one frame in time
@@ -730,7 +738,7 @@ def test_the_heap_integrates_a_coefficient_from_its_loudest_neighbour():
     # the two ways into (1,1): from (0,1), magnitude 0.9, and from (1,0), 0.8
     from_loud = p01 + (fc_norm[1] - fc_norm[0]) * (fgw[1] + fgw[3]) / 2
     from_quiet = p10 + a_int[1] * (tgw[2] + tgw[3]) / 2
-    assert not np.isclose(from_loud, from_quiet)    # the fixture is informative
+    assert not np.isclose(from_loud, from_quiet)  # the fixture is informative
 
     phase = heap_pghi(abss, tgrad, fgrad, N, a_int, fc_norm)
     assert phase[0] == 0.0
@@ -745,8 +753,8 @@ def test_pghi_consistency_on_a_gabor_bank():
     and compare the magnitudes with the ones PGHI was given.  The phase-value
     tie-break scored -22.7 dB on this fixture, the loudest-path one -24.8 dB;
     the threshold sits between them."""
-    from cool_frames.numpy.filters import gabfilters
     from cool_frames.numpy.filterbanks import filterbankdual, filterbankwin, ifilterbank
+    from cool_frames.numpy.filters import gabfilters
     from cool_frames.numpy.phase import filterbankconstphase
 
     fs, L = 4000, 4096
@@ -754,13 +762,17 @@ def test_pghi_consistency_on_a_gabor_bank():
     gw = filterbankwin(g, a, L)[0]
     gd = filterbankwin(filterbankdual(g, a, L), a, L)[0]
     t = np.arange(L) / fs
-    x = (np.sin(2 * np.pi * (200 * t + 300 * t**2)) + 0.4 * np.sin(2 * np.pi * 750 * t)
-         + 0.05 * np.random.default_rng(0).standard_normal(L))
+    x = (
+        np.sin(2 * np.pi * (200 * t + 300 * t**2))
+        + 0.4 * np.sin(2 * np.pi * 750 * t)
+        + 0.05 * np.random.default_rng(0).standard_normal(L)
+    )
     s = [np.abs(np.asarray(cm)) for cm in filterbank(x, gw, a, L)]
     sqtfr = np.sqrt(np.broadcast_to(np.asarray(info["tfr"], float), (len(g),)).copy())
 
-    c, _used = filterbankconstphase(s, np.asarray(a), np.asarray(fc, float),
-                                    sqtfr=sqtfr, fs=fs, rng=0)
+    c, _used = filterbankconstphase(
+        s, np.asarray(a), np.asarray(fc, float), sqtfr=sqtfr, fs=fs, rng=0
+    )
     y = np.real(ifilterbank(c, gd, a, L, real=True))
     s2 = [np.abs(np.asarray(v)) for v in filterbank(y, gw, a, L)]
     num = np.linalg.norm(np.concatenate([(u - v).ravel() for u, v in zip(s2, s)]))
