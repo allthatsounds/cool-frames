@@ -1320,6 +1320,16 @@ Found while re-checking the admissibility verdicts after the `gabfilters` fix
   took 1.49 GB to design (0.06 GB before, when nothing was evaluated until
   the first analysis, which then took the same memory).
 
+### With `M` given, `audfilters` and `greenwoodfilters` build M channels
+
+- **Behavioural change:** with `M` given, the channel count came from
+  floor(span / spacing) + 1 with spacing = span / (M - 1), and in floating
+  point the ratio can land a hair below M - 1: about 5 % of calls built
+  M - 1 inner channels and stopped one spacing short of fmax
+  (`audfilters(16000, 4096, fmin=100, fmax=6000, M=50)` built 49). The ratio
+  now gets a relative tolerance of 1e-9 before floor(). Banks designed
+  without `M` are unchanged (`DEFECT_REGISTER.md` H1).
+
 ## 0.1.0
 
 First public release.

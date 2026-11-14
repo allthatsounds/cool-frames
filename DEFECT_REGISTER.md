@@ -692,6 +692,19 @@ Consequences outside the package. Every reproduce bundle pins an earlier revisio
 - **W22**'s uniform-Gabor cells at M = 256, a = 64 have kept band M^2/L = 4.06.
 - `ltfat_filterbank/cola` carries the same truncation.
 
+## Found while archiving an old clone, 2026-11-14
+
+An older clone of the repository (last commit 2026-08-26, now
+`codeProjects/cool/archive/cool-frames_clone_2026-08-26`) carried an uncommitted fix
+that never reached this repository. Regression test:
+`tests/regressions/test_m_channel_count_2026_11_14.py`.
+
+| # | Area | Defect | Was → is |
+|---|---|---|---|
+| H1 | `filters/_design.py` (`audfilters`), `filters/_greenwoodfilters.py` (`greenwoodfilters`) | With `M` given, the spacing is span / (M - 1) and the number of inner channels was floor(span / spacing) + 1. In floating point span / spacing can land a hair below M - 1, and floor() then dropped a channel, so the bank stopped one spacing short of fmax: `audfilters(16000, 4096, fmin=100, fmax=6000, M=50)` built 49 inner channels. On a sweep of 2380 calls per designer (fs 8, 16, 22.05, 44.1 and 48 kHz; four fmin/fmax pairs below Nyquist; M = 2..120), 127 `audfilters` and 137 `greenwoodfilters` banks were one channel short | a relative tolerance of 1e-9 on the ratio before floor(); every bank of the sweep has M inner channels ending at fmax, and the 24 default banks (no `M`) checked are unchanged |
+
+The same clone had also removed the last two non-strict xfail markers of the kind listed under G1-G11 ("FISTA step size depends on frame bound B which is underestimated", in `test_prop_sparse_solvers.py`), which stood for the frame-bound defect fixed on 2026-06-12. They are removed here too. The two FISTA tests skip until the sparse solvers exist; when they do, a failure will show.
+
 ## Minor, recorded for completeness
 
 - `filterbankconstphase`'s `usedmask` — computed and discarded since v0.1.0 —

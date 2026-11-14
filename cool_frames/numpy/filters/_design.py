@@ -247,7 +247,11 @@ def audfilters(fs: float, Ls: int, *,
     # Number of inner channels
     aud_min  = freqtoaud(fmin, scale)
     aud_max  = freqtoaud(fmax, scale)
-    inner_n  = int(math.floor((aud_max - aud_min) / spacing)) + 1
+    # A tolerance on the ratio: with M given, spacing = span / (M - 1) and
+    # span / spacing can come out a hair below M - 1 in floating point,
+    # which floor() would turn into M - 1 channels.
+    ratio    = (aud_max - aud_min) / spacing
+    inner_n  = int(math.floor(ratio + 1e-9 * max(1.0, ratio))) + 1
 
     # Trim so all channels lie strictly below Nyquist
     count = 0

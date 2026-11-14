@@ -223,7 +223,11 @@ def greenwoodfilters(
         spacing = (x_max - x_min) / max(M - 1, 1)
 
     # Number of inner channels
-    inner_n = int(math.floor((x_max - x_min) / spacing)) + 1
+    # A tolerance on the ratio: with M given, spacing = span / (M - 1) and
+    # span / spacing can come out a hair below M - 1 in floating point,
+    # which floor() would turn into M - 1 channels.
+    ratio = (x_max - x_min) / spacing
+    inner_n = int(math.floor(ratio + 1e-9 * max(1.0, ratio))) + 1
 
     # Trim so all channels lie strictly below Nyquist.  With M given, the
     # last channel lands on fmax = fs/2 up to rounding, and a channel at
