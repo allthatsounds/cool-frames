@@ -1,0 +1,5 @@
+results/
+logs/
+data/corpus.npz
+.venv/
+__pycache__/

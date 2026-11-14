@@ -1,0 +1,22 @@
+# W52 comparative benchmark -- exact versions the published numbers were measured with.
+# cool-frames itself is installed from the repository at env/COOL_FRAMES_COMMIT (see README).
+# Full environment: env/pip_freeze_full.txt.
+numpy==2.4.6
+scipy==1.17.1
+matplotlib==3.11.2
+librosa==0.11.0
+soxr==1.1.0
+soundfile==0.14.0
+numba==0.67.0
+PyWavelets==1.9.0
+ssqueezepy==0.6.6
+nnAudio==0.3.4
+hybra==2026.2.1
+pyFFTW==0.15.1
+# CPU wheels: pip install torch==2.14.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cpu
+torch==2.14.0
+torchaudio==2.11.0
+# These three need special installation; see README "Setup", steps 4-5:
+#   nsgt==0.19        (pip install --no-build-isolation nsgt==0.19)
+#   ltfatpy==1.1.2    (needs the FFTW development headers; --no-build-isolation)
+#   tifresi==0.1.4    (pip install --no-deps tifresi==0.1.4)
