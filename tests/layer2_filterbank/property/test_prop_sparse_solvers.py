@@ -213,7 +213,6 @@ class TestFilterbankBP:
 @pytest.mark.requires_impl
 class TestFilterbankLasso:
 
-    @pytest.mark.xfail(reason="FISTA step size depends on frame bound B which is underestimated")
     def test_fista_convergence(self, needs_impl):
         if not _has_impl():
             pytest.skip("not available")
@@ -263,7 +262,6 @@ class TestFilterbankLasso:
             assert l1_norms[k + 1] <= l1_norms[k] * 1.1, \
                 f"L1 not decreasing: {l1_norms}"
 
-    @pytest.mark.xfail(reason="FISTA step size depends on frame bound B which is underestimated")
     def test_fista_better_objective_than_ista(self, needs_impl):
         """FISTA achieves equal or better reconstruction than ISTA."""
         if not _has_impl():
