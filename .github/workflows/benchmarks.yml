@@ -82,11 +82,15 @@ jobs:
         with:
           python-version: "3.12"
 
+      # CPU torch goes in first, so the [torch] extra is already satisfied and
+      # pip doesn't fetch PyPI's default CUDA build (torch, triton and the
+      # nvidia-* wheels). In the old order the CPU line ran second, found torch
+      # already installed and did nothing.
       - name: Install package + torch + benchmark deps
         run: |
           pip install --upgrade pip
-          pip install -e ".[dev,torch]"
           pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev,torch]"
 
       - name: Run torch benchmarks
         run: |
@@ -125,12 +129,15 @@ jobs:
         with:
           python-version: "3.12"
 
+      # The CUDA build goes in first, so the index URL is what decides the
+      # build. Match it to the runner's driver. cu132 is the CUDA version of
+      # PyPI's default torch 2.15 wheel; the old cu124 line ran second and did
+      # nothing (and cu124 stops at torch 2.6).
       - name: Install package + CUDA torch + benchmark deps
         run: |
           pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cu132
           pip install -e ".[dev,torch]"
-          # CUDA build; adjust the index URL to match the runner's driver.
-          pip install torch --index-url https://download.pytorch.org/whl/cu124
 
       - name: Report GPU
         run: |

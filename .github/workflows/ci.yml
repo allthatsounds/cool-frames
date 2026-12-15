@@ -205,9 +205,10 @@ jobs:
       - name: Install package + torch + dev deps
         run: |
           pip install --upgrade pip
-          pip install -e ".[dev,torch]"
-          # Use CPU-only torch to keep CI fast
+          # CPU-only torch keeps CI fast. It goes in first, so the [torch] extra
+          # is already satisfied and pip doesn't fetch PyPI's CUDA build.
           pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev,torch]"
 
       # `tests/torch_backend/` is not where all the torch tests live: the
       # regression suites carry torch cases too, guarded with
