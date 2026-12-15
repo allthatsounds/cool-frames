@@ -105,8 +105,10 @@ jobs:
       # secrets at all; the upload below is skipped for the same reason, so an
       # outside contributor gets a green build without coverage rather than a
       # failure they cannot act on.
+      # Dependabot's pull requests don't get repository secrets either, so they
+      # are skipped in the same way.
       - name: Check the Codecov token is configured
-        if: matrix.python-version == '3.12' && github.event.pull_request.head.repo.fork != true
+        if: matrix.python-version == '3.12' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         run: |
@@ -129,7 +131,7 @@ jobs:
           echo "CODECOV_TOKEN is set."
 
       - name: Upload coverage
-        if: matrix.python-version == '3.12' && github.event.pull_request.head.repo.fork != true
+        if: matrix.python-version == '3.12' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'
         uses: codecov/codecov-action@v7
         with:
           files: coverage-numpy-${{ matrix.python-version }}.xml
@@ -243,8 +245,10 @@ jobs:
       # secrets at all; the upload below is skipped for the same reason, so an
       # outside contributor gets a green build without coverage rather than a
       # failure they cannot act on.
+      # Dependabot's pull requests don't get repository secrets either, so they
+      # are skipped in the same way.
       - name: Check the Codecov token is configured
-        if: matrix.python-version == '3.12' && github.event.pull_request.head.repo.fork != true
+        if: matrix.python-version == '3.12' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         run: |
@@ -267,7 +271,7 @@ jobs:
           echo "CODECOV_TOKEN is set."
 
       - name: Upload coverage
-        if: matrix.python-version == '3.12' && github.event.pull_request.head.repo.fork != true
+        if: matrix.python-version == '3.12' && github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'
         uses: codecov/codecov-action@v7
         with:
           files: coverage-torch-${{ matrix.python-version }}.xml
