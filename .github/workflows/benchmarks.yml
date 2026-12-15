@@ -1,17 +1,11 @@
 name: Benchmarks
 
 on:
-  # Run nightly on main to keep the baseline fresh
+  # Time main every night; the results are kept as artifacts
   schedule:
     - cron: "0 3 * * *"   # 03:00 UTC daily
-  # Allow manual runs (e.g. to save a new baseline after a big change)
   workflow_dispatch:
-    inputs:
-      save_baseline:
-        description: "Save result as new baseline (yes/no)"
-        required: false
-        default: "no"
-  # Comment benchmark results on PRs that touch core code
+  # Check PRs that touch core code for regressions against their base branch
   pull_request:
     paths:
       - "cool_frames/**"
@@ -28,6 +22,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2   # a PR's merge commit and its parents, for the comparison
 
       - uses: actions/setup-python@v7
         with:
@@ -38,36 +34,36 @@ jobs:
           pip install --upgrade pip
           pip install -e ".[dev]"
 
-      - name: Restore benchmark baseline
-        uses: actions/cache@v6
-        with:
-          path: benchmarks/.benchmarks
-          key: bench-baseline-${{ runner.os }}-${{ hashFiles('cool_frames/**/*.py') }}
-          restore-keys: bench-baseline-${{ runner.os }}-
-
       - name: Run NumPy benchmarks
         run: |
           pytest benchmarks/bench_filterbank.py benchmarks/bench_phase.py \
             --benchmark-only \
             --benchmark-json=bench_results.json \
-            --benchmark-autosave \
             -q
 
-      - name: Check for regressions (vs. cached baseline)
+      # Both versions are timed here, in turns, on one machine. A stored
+      # baseline doesn't work: runners come with different CPUs, and between
+      # nightly runs of one and the same commit a 15 % limit was exceeded in a
+      # third of all comparisons. The PR's merge commit has the base branch as
+      # its first parent. A slowdown is a warning, it doesn't fail the job.
+      - name: Check for regressions against the base branch
         if: github.event_name == 'pull_request'
         run: |
-          pytest benchmarks/bench_filterbank.py benchmarks/bench_phase.py \
-            --benchmark-only \
-            --benchmark-compare \
-            --benchmark-compare-fail=mean:15% \
-            -q || echo "::warning::Performance regression detected — see benchmark output above"
-
-      - name: Save baseline (manual trigger)
-        if: github.event.inputs.save_baseline == 'yes'
-        uses: actions/cache@v6
-        with:
-          path: benchmarks/.benchmarks
-          key: bench-baseline-${{ runner.os }}-${{ hashFiles('cool_frames/**/*.py') }}
+          base="$RUNNER_TEMP/base"
+          git worktree add --detach "$base" HEAD^1
+          bench() {
+            pytest benchmarks/bench_filterbank.py benchmarks/bench_phase.py \
+              --benchmark-only --benchmark-json="$1" -q > "$1.log" 2>&1 || { cat "$1.log"; return 1; }
+          }
+          for i in 1 2 3; do
+            if ! (cd "$base" && bench "$RUNNER_TEMP/base$i.json"); then
+              echo "::notice::The base branch's benchmarks don't run; regression check skipped"
+              exit 0
+            fi
+            bench "$RUNNER_TEMP/new$i.json"
+          done
+          python benchmarks/compare_runs.py --threshold 15 \
+            --base "$RUNNER_TEMP"/base?.json --new "$RUNNER_TEMP"/new?.json
 
       - name: Upload benchmark results
         uses: actions/upload-artifact@v7

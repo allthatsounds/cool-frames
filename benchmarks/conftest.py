@@ -1,8 +1,11 @@
 """
 pytest-benchmark configuration for cool_frames.
 
-Baselines are stored in benchmarks/.benchmarks/ (committed to git so
-regressions can be detected against any branch).
+Local runs are saved in benchmarks/.benchmarks/, which is git-ignored
+(``--benchmark-storage`` in the ``addopts`` of pyproject.toml, together with
+``--benchmark-min-rounds=3`` and ``--benchmark-disable-gc``). Saved runs are
+comparable on one machine only. CI therefore times a pull request and its base
+branch in the same job, see ``compare_runs.py``.
 
 Usage
 -----
