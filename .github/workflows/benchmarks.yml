@@ -27,9 +27,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -39,7 +39,7 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Restore benchmark baseline
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: benchmarks/.benchmarks
           key: bench-baseline-${{ runner.os }}-${{ hashFiles('cool_frames/**/*.py') }}
@@ -64,13 +64,13 @@ jobs:
 
       - name: Save baseline (manual trigger)
         if: github.event.inputs.save_baseline == 'yes'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: benchmarks/.benchmarks
           key: bench-baseline-${{ runner.os }}-${{ hashFiles('cool_frames/**/*.py') }}
 
       - name: Upload benchmark results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: benchmark-results
           path: bench_results.json
@@ -80,9 +80,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -100,7 +100,7 @@ jobs:
             -q
 
       - name: Upload torch benchmark results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: benchmark-torch-results
           path: bench_torch_results.json
@@ -123,9 +123,9 @@ jobs:
     continue-on-error: true
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -149,7 +149,7 @@ jobs:
             -q
 
       - name: Upload torch GPU benchmark results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: benchmark-torch-gpu-results
           path: bench_torch_gpu_results.json
