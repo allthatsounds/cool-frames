@@ -108,11 +108,18 @@ jobs:
   bench-torch-gpu:
     name: Run torch benchmarks (GPU)
     # GitHub-hosted runners have no GPU; this targets a self-hosted runner
-    # with a CUDA device (e.g. the lab's H100 box) labelled `gpu`.
-    # Runs on the nightly schedule / manual dispatch only — the GPU runner
-    # may be offline, so the job is allowed to be skipped, not block PRs.
+    # with a CUDA device, labelled `gpu`. The job is created only when the
+    # repository variable GPU_RUNNER is `true` (Settings -> Secrets and
+    # variables -> Actions -> Variables). Without that gate a missing runner
+    # doesn't skip the job: it sits in the queue until the 24 h limit, and the
+    # whole nightly run ends as cancelled although its CPU jobs passed. Neither
+    # `continue-on-error` nor `timeout-minutes` covers time spent in the queue.
+    # Nightly schedule / manual dispatch only, never on pull requests: this
+    # repository is public, and a PR must not run code on our own machine.
     runs-on: [self-hosted, gpu]
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      vars.GPU_RUNNER == 'true' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     continue-on-error: true
 
     steps:
