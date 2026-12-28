@@ -457,6 +457,11 @@ def test_framemuleigs_handles_a_complex_symbol():
     expected = expected[np.argsort(-np.abs(expected))][:4]
 
     got = np.asarray(framemuleigs(g, g, a, sigma, L, K=4))
+    # the matrix is real, so its complex eigenvalues come in pairs of equal
+    # magnitude, whose order says nothing
+    np.testing.assert_allclose(np.abs(got), np.abs(expected), rtol=1e-8)
+    order = [np.lexsort((-np.imag(e), np.round(-np.abs(e), 8))) for e in (expected, got)]
+    expected, got = expected[order[0]], got[order[1]]
     rel = np.max(np.abs(expected - got)) / np.max(np.abs(expected))
     assert rel < 1e-8, f"eigenvalues differ from the true spectrum by {rel:.3e}"
 

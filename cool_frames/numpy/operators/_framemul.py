@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import warnings
 
-from scipy.sparse.linalg import LinearOperator, eigsh
+from scipy.sparse.linalg import LinearOperator, eigs, eigsh
 
 import numpy as np
 
@@ -467,7 +467,7 @@ def framemuleigs(g_analysis: list[dict],
     """Compute the K largest eigenvalues of a frame multiplier.
 
     For small L (≤ 200), uses direct eigendecomposition.
-    For large L, uses iterative Arnoldi (scipy.sparse.linalg.eigsh).
+    For large L, uses ARPACK (scipy.sparse.linalg.eigsh or eigs).
 
     Parameters
     ----------
@@ -485,7 +485,12 @@ def framemuleigs(g_analysis: list[dict],
     Returns
     -------
     eigenvalues : ndarray, shape (K,)
-        K largest eigenvalues sorted by descending magnitude.
+        K largest eigenvalues sorted by descending magnitude: real for a real
+        symbol between equal frames, else complex.
+
+        .. versionchanged:: 0.2.0
+           Right for complex symbols and unequal frames at L > 200, too: the
+           iterative solver used to hand complex vectors to a real operator.
     """
     CROSSOVER = 200
 
@@ -499,17 +504,21 @@ def framemuleigs(g_analysis: list[dict],
     # silently returned the eigenvalues of `(M + M^T)/2` — 10 % off the leading
     # eigenvalue on a complex symbol, with a genuinely complex eigenvalue
     # reported as a real number of the wrong sign.
-    _sigma_is_real = all(not np.iscomplexobj(np.asarray(s)) for s in sigma)
+    _sigma_is_real = not any(np.any(np.imag(s)) for s in sigma)
     _same_frames = g_analysis is g_synthesis or all(
         np.array_equal(np.asarray(ga.get("H", ga.get("h"))),
                        np.asarray(gs.get("H", gs.get("h"))))
         for ga, gs in zip(g_analysis, g_synthesis)
     )
     _self_adjoint = _sigma_is_real and _same_frames
+    # In real mode the multiplier maps real signals to real signals: a real
+    # matrix, whose eigenvalues may still be complex.  It must then be given
+    # real vectors only, since `framemul` takes the real part of its result.
+    _dtype = float if real else complex
 
     if L <= CROSSOVER:
         # Direct: build the full matrix.
-        mat = np.zeros((L, L), dtype=complex if not _self_adjoint else float)
+        mat = np.zeros((L, L), dtype=_dtype)
         for k in range(L):
             ek = np.zeros(L)
             ek[k] = 1.0
@@ -517,7 +526,7 @@ def framemuleigs(g_analysis: list[dict],
 
         if _self_adjoint:
             # Symmetrise away the rounding asymmetry only.
-            asym = np.max(np.abs(mat - mat.T)) / max(np.max(np.abs(mat)), 1e-30)
+            asym = np.max(np.abs(mat - mat.conj().T)) / max(np.max(np.abs(mat)), 1e-30)
             if asym > 1e-8:
                 warnings.warn(
                     f"framemuleigs: the multiplier is not symmetric "
@@ -527,23 +536,18 @@ def framemuleigs(g_analysis: list[dict],
                 )
                 eigvals = np.linalg.eigvals(mat)
             else:
-                mat = 0.5 * (mat + mat.T)
+                mat = 0.5 * (mat + mat.conj().T)
                 eigvals = np.linalg.eigvalsh(mat)
         else:
             # Genuinely non-self-adjoint: use the general solver and return
             # complex eigenvalues rather than fabricating real ones.
-            eigvals = np.linalg.eigvals(mat)
+            eigvals = np.linalg.eigvals(mat).astype(complex)
 
-        idx = np.argsort(-np.abs(eigvals))
+        idx = np.argsort(-np.abs(eigvals), kind="stable")  # keeps conjugate pairs together
         return eigvals[idx[:K]]
     else:
-        if _self_adjoint:
-            op = LinearOperator((L, L), matvec=_apply_mul, dtype=float)
-            eigvals, _ = eigsh(op, k=K, which="LM", tol=1e-9, maxiter=200)
-        else:
-            from scipy.sparse.linalg import eigs
-
-            op = LinearOperator((L, L), matvec=_apply_mul, dtype=complex)
-            eigvals, _ = eigs(op, k=K, which="LM", tol=1e-9, maxiter=200)
-        idx = np.argsort(-np.abs(eigvals))
+        op = LinearOperator((L, L), matvec=_apply_mul, dtype=_dtype)
+        solver = eigsh if _self_adjoint else eigs
+        eigvals, _ = solver(op, k=K, which="LM", tol=1e-9, maxiter=200)
+        idx = np.argsort(-np.abs(eigvals), kind="stable")  # keeps conjugate pairs together
         return eigvals[idx]  # type: ignore[no-any-return]

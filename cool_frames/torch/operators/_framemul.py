@@ -335,6 +335,14 @@ def framemulappr(
 # ---------------------------------------------------------------------------
 
 
+def _same_response(p, q) -> bool:
+    if p is q:
+        return True
+    if isinstance(p, torch.Tensor) and isinstance(q, torch.Tensor):
+        return torch.equal(p, q.to(p.device)) if p.shape == q.shape else False
+    return bool(np.array_equal(np.asarray(p), np.asarray(q)))
+
+
 def framemuleigs(
     g_analysis: list[dict],
     g_synthesis: list[dict],
@@ -347,8 +355,8 @@ def framemuleigs(
 ) -> torch.Tensor:
     """Compute the K largest eigenvalues of a frame multiplier.
 
-    For small L (≤ 200), uses direct eigendecomposition via torch.linalg.eigvalsh.
-    For large L, uses iterative Arnoldi (scipy.sparse.linalg.eigsh) with a
+    For small L (≤ 200), uses direct eigendecomposition via torch.linalg.
+    For large L, uses ARPACK (scipy.sparse.linalg.eigsh or eigs) with a
     torch-backed LinearOperator.
 
     Parameters
@@ -367,45 +375,53 @@ def framemuleigs(
     Returns
     -------
     eigenvalues : Tensor, shape (K,)
-        K largest eigenvalues sorted by descending magnitude.
+        K largest eigenvalues sorted by descending magnitude: real for a real
+        symbol between equal frames, else complex.
+
+        .. versionchanged:: 0.2.0
+           Complex symbols and unequal frames give the multiplier's own
+           eigenvalues; they used to give those of its symmetric part.
     """
     CROSSOVER = 200
 
     # Precision follows the symbol, which is the only tensor argument here.
-    _eig_rdtype, _ = resolve(*(sigma if isinstance(sigma, list) else [sigma]))
+    _eig_rdtype, _eig_cdtype = resolve(*(sigma if isinstance(sigma, list) else [sigma]))
+    _dtype = (
+        _eig_rdtype if real else _eig_cdtype
+    )  # in real mode a real matrix; see the NumPy version
+
+    _sigma_is_real = not any(torch.is_complex(s) and bool(torch.any(s.imag != 0)) for s in sigma)
+    _same_frames = g_analysis is g_synthesis or all(
+        _same_response(ga.get("H", ga.get("h")), gs.get("H", gs.get("h")))
+        for ga, gs in zip(g_analysis, g_synthesis)
+    )
+    _self_adjoint = _sigma_is_real and _same_frames
 
     def _apply_mul(x):
-        if isinstance(x, np.ndarray):
-            x = torch.as_tensor(x, dtype=_eig_rdtype)
-        result = framemul(x, g_analysis, g_synthesis, a, sigma, L, real=real)
-        if isinstance(result, torch.Tensor):
-            return result.detach().cpu().numpy()
-        return result
+        x = torch.as_tensor(np.ravel(x), dtype=_dtype)
+        return framemul(x, g_analysis, g_synthesis, a, sigma, L, real=real).detach().cpu().numpy()
 
     if L <= CROSSOVER:
-        # Direct: build full matrix and use torch.linalg.eigvalsh
         device = sigma[0].device if sigma else torch.device("cpu")
-        mat = torch.zeros((L, L), dtype=_eig_rdtype, device=device)
+        mat = torch.zeros((L, L), dtype=_dtype, device=device)
         for k in range(L):
-            ek = torch.zeros(L, dtype=_eig_rdtype, device=device)
+            ek = torch.zeros(L, dtype=_dtype, device=device)
             ek[k] = 1.0
             mat[:, k] = framemul(ek, g_analysis, g_synthesis, a, sigma, L, real=real)
 
-        # Symmetrise (should be symmetric for real symbol + same frames)
-        mat = 0.5 * (mat + mat.t())
-        eigvals = torch.linalg.eigvalsh(mat)
-        # Sort by descending magnitude
-        idx = torch.argsort(-torch.abs(eigvals))
+        if _self_adjoint:
+            # Symmetrise away the rounding asymmetry only.
+            eigvals = torch.linalg.eigvalsh(0.5 * (mat + mat.mH))
+        else:
+            eigvals = torch.linalg.eigvals(mat)
+        idx = torch.argsort(-torch.abs(eigvals), stable=True)
         return eigvals[idx[:K]]  # type: ignore[no-any-return]
-    else:
-        # Iterative: use Arnoldi via scipy with torch-backed LinearOperator
-        from scipy.sparse.linalg import LinearOperator, eigsh
 
-        op = LinearOperator((L, L), matvec=_apply_mul, dtype=float)
-        # eigsh requires symmetric operator — true for real sigma + same frames
-        eigvals, _ = eigsh(op, k=K, which="LM", tol=1e-9, maxiter=200)  # type: ignore[no-any-return]
-        idx = np.argsort(-np.abs(eigvals))  # type: ignore[assignment]
-        result = torch.as_tensor(eigvals[idx], dtype=_eig_rdtype)  # type: ignore[assignment]
-        if sigma:
-            result = result.to(sigma[0].device)
-        return result
+    from scipy.sparse.linalg import LinearOperator, eigs, eigsh
+
+    op = LinearOperator((L, L), matvec=_apply_mul, dtype=float if real else complex)
+    solver = eigsh if _self_adjoint else eigs
+    values, _ = solver(op, k=K, which="LM", tol=1e-9, maxiter=200)
+    values = values[np.argsort(-np.abs(values), kind="stable")]
+    result = torch.as_tensor(values, dtype=_eig_rdtype if _self_adjoint else _eig_cdtype)
+    return result.to(sigma[0].device) if sigma else result

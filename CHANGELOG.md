@@ -1447,6 +1447,17 @@ wavelet with `gamma = 3` whatever its documentation says, still gets the right
 **CI lint was red at `53bb8d2`** (an unsorted import in
 `test_benchmark_findings.py`, two files not formatted); fixed.
 
+### `framemuleigs` with complex symbols
+
+- With a complex symbol or unequal frames at `L > 200`, the iterative solver
+  handed complex vectors to a multiplier that takes the real part of its
+  result, so the operator was not linear and the eigenvalues were wrong: 1.830
+  instead of 1.728 for the leading one of an ERB bank at L = 864. The torch
+  version returned the eigenvalues of the symmetric part, at every length.
+  Both now agree with the full matrix. A symbol that is complex by type only
+  counts as real (`DEFECT_REGISTER.md` R1;
+  `tests/regressions/test_framemuleigs_2026_12_28.py`).
+
 ## 0.1.0
 
 First public release.

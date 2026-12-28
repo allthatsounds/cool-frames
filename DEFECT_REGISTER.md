@@ -736,6 +736,16 @@ Spectral convergence (SC) is over five banks and ten signals at 16 kHz.
 | L7 | CI | `ruff check` and `ruff format --check` failed at `53bb8d2` | clean |
 | L8 | `filters/_wavelet.py` | The equivalent Cauchy order behind `info["tfr"]` (LTFAT's `wpghi_findalpha`) was not ported: `tfr` = 0 on every channel of Morlet and spline banks | ported; within 5e-5 of a brute-force bandwidth match; magnitude-path NaN phases 80-94 % → none, SC -19 to -29 dB on two speech signals, with `tfr` scaled by 1/2 or 2 costing 3-12 dB |
 
+## Found while testing the 0.2.0 release, 2026-12-28
+
+A test failed with the oldest supported SciPy (1.10) and passed with the
+newest; the defect was there with both. Regression test:
+`tests/regressions/test_framemuleigs_2026_12_28.py`.
+
+| # | Area | Defect | Was → is |
+|---|---|---|---|
+| R1 | `operators/_framemul.py`, torch equivalent | `framemuleigs`, complex symbol or unequal frames: above L = 200 ARPACK gave complex vectors to `framemul`, which in real mode drops the imaginary part of its result, so the operator was not linear. Torch symmetrised every multiplier | leading eigenvalue 1.830 (ERB bank, L = 864) → 1.728, the full matrix's; real and complex symbols and unequal frames agree with it to 1e-7 in both backends |
+
 ## Minor, recorded for completeness
 
 - `filterbankconstphase`'s `usedmask` — computed and discarded since v0.1.0 —
