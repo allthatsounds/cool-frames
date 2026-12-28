@@ -9,7 +9,7 @@ authors:
 repository-code: "https://github.com/allthatsounds/cool-frames"
 license: EUPL-1.2
 version: 0.2.0
-date-released: "2026-12-28"
+date-released: "2026-12-29"
 keywords:
   - audio
   - filterbank
