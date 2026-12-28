@@ -849,10 +849,10 @@ not about the method class.
 ### Found by the comparative benchmark
 
 A task-by-task benchmark against eleven other time-frequency libraries
-(research paper W52, run at commit `1f581bc`) graded every result against an
+(research paper W52, run at commit `4d6b2a8`) graded every result against an
 independent reference, and profiling the slow rows turned up the following.
 Four were silently wrong numbers; `tests/regressions/test_benchmark_findings.py`
-and its `_torch` companion fail on `1f581bc` and pass now.
+and its `_torch` companion fail on `4d6b2a8` and pass now.
 
 - **`filterbankreassign` moved energy to about twice its frequency** (both
   backends). `filterbankphasegrad` returns the *absolute* instantaneous
@@ -951,7 +951,7 @@ and its `_torch` companion fail on `1f581bc` and pass now.
   products), and `filters/_painless.aliasing` now measures exactly that;
   the painless check in `filterbankdual`/`filterbanktight`,
   `filterbankwin`'s `info["ispainless"]` and the designers' repairs all use
-  it. Counting non-zero bins, as the check has since 1d0773b, cannot tell a
+  it. Counting non-zero bins, as the check has since 5b5de49, cannot tell a
   Nyquist complement one live bin too wide (1.4e-4) from a two-sided
   wavelet whose stored response runs past `N` on tails of 1e-11 of its peak
   (exact). Two-sided wavelet banks had both problems: `filterbankdual`
@@ -989,7 +989,7 @@ and its `_torch` companion fail on `1f581bc` and pass now.
   cache also removes most of the cost of the README's quick-start path,
   which passes unprepared filters to `filterbank()` and so re-evaluates
   them on every call: 8.8–155x slower than filters prepared once by
-  `filterbankwin()` at 1f581bc, 1.2–1.3x now (W52's constant-Q and
+  `filterbankwin()` at 4d6b2a8, 1.2–1.3x now (W52's constant-Q and
   auditory banks).
 
 Two existing tests encoded properties of the old `audfilters` hops and were
@@ -1056,7 +1056,7 @@ coverage pass pinned rather than fixed. PGHI's pure-Python heap integration
   update of every frame re-synthesised and re-analysed the whole signal,
   future frames included with zero phase (so it was not causal): about a
   minute and an MR-SC of -8.7 dB on W52's 3 s excerpt. (W52's run at
-  `f5edebe` recorded it as not finishing that excerpt in 300 s; that was
+  `7e0cb6e` recorded it as not finishing that excerpt in 300 s; that was
   the benchmark's timeout helper, which deadlocked on the returned signal,
   not `rtisila`.) Frames were grouped by the
   numerator of a fractional hop, `lertisila` used full transforms instead
@@ -1349,7 +1349,7 @@ oracle-separability study (`DEFECT_REGISTER.md`, G12).
 
 Found while checking cool-frames' PGHI against LTFAT's `filterbankconstphase`
 line by line (2026-09-25). Regression tests:
-`tests/regressions/test_ltfat_constphase_options.py`, which fail on `77ebf4d`;
+`tests/regressions/test_ltfat_constphase_options.py`, which fail on `53bb8d2`;
 the measurement script is `tests/crosslang/constphase_options_study.py`.
 
 **New options with LTFAT's defaults: `scaling='natural'`,
@@ -1423,7 +1423,7 @@ alpha). That is also why LTFAT's unqualified `'cauchy'`, which is a Morse
 wavelet with `gamma = 3` whatever its documentation says, still gets the right
 `tfr`.
 
-**CI lint was red at `77ebf4d`** (an unsorted import in
+**CI lint was red at `53bb8d2`** (an unsorted import in
 `test_benchmark_findings.py`, two files not formatted); fixed.
 
 ## 0.1.0

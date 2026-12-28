@@ -562,13 +562,13 @@ Gnann-Spiertz variant is only a variant if you ask for one.
 ## Found by the comparative benchmark, 2026-09-19
 
 The benchmark against eleven other time-frequency libraries (research paper
-W52, first run at `1f581bc`; the published run is at `f5edebe`) and the
+W52, first run at `4d6b2a8`; the published run is at `7e0cb6e`) and the
 profiling of its slow rows. Regression tests:
 `tests/regressions/test_benchmark_findings.py` and `..._torch.py`, which fail
-on `1f581bc` (B9 and B10 also on `1d0773b`, the commit that fixed B1-B8;
+on `4d6b2a8` (B9 and B10 also on `5b5de49`, the commit that fixed B1-B8;
 B11 to B13 are speed: the tests of B11 and B12 pin the results to the old
 code's, and B13 needs no test of its own, B12's cache test covering it).
-B14-B18 were fixed after the published run (at `f5edebe`); their tests are
+B14-B18 were fixed after the published run (at `7e0cb6e`); their tests are
 at the end of `test_benchmark_findings.py` (B14,
 B15: the dual is the pseudo-inverse of the analysis for arbitrary
 coefficients, the tight frame and bounds match the dense operator, the cache
@@ -590,17 +590,17 @@ buys), in `test_rtisila_family.py` (B16, against PHASERET) and at the end of
 | B10 | `filters/_painless.py`, `filterbanks/_frame.py`, `_utils.py`, `_waveletfilters.py` | Painless was decided by counting bins (non-zero since B5, above 1e-10 before), which cannot separate a live bin too many from negligible tails | two-sided wavelet banks: `filterbankdual` warned on 50 of 64 settings, and fractional ones at 22050 Hz / 1024 reconstructed to 8.5e-5-7.9e-4 → decided by `aliasing` (products of bins N apart, tolerance 1e-15): all 64 exact at 5.2e-16, no warning |
 | B11 | `phase/_reassign.py`, torch equivalent | The kernel was a per-coefficient Python loop (LTFAT's MATLAB, line by line), O(M) per coefficient; after B1 it often walked the long way round | vectorised, bit-identical to the loop: 4.1 s → 0.12 s on the benchmark's 513-channel Gabor bank |
 | B12 | `filters/_edge_filters.py` | Every evaluation of a DC or Nyquist complement re-summed the whole inner bank, several times per design | cached per length and inner-bank state: wavelet design plus dual 4.8 s → 1.2 s, constant-Q 3.6 s → 1.2 s; filters bit-identical |
-| B13 | `filterbanks/_core.py`, via `filters/_edge_filters.py` | The README quick-start path, `filterbank()` with filters that are not prepared by `filterbankwin()`, re-evaluates every filter on every call, and each evaluation of a DC or Nyquist complement re-summed the whole bank | 8.8–155x slower than prepared filters at `1f581bc` (W52's T2 constant-Q and T3 auditory banks, paired timing) → 1.2–1.3x at `f5edebe`, the cost of evaluating the filters at all; identical output. No code change of its own: B12's cache removed it |
+| B13 | `filterbanks/_core.py`, via `filters/_edge_filters.py` | The README quick-start path, `filterbank()` with filters that are not prepared by `filterbankwin()`, re-evaluates every filter on every call, and each evaluation of a DC or Nyquist complement re-summed the whole bank | 8.8–155x slower than prepared filters at `4d6b2a8` (W52's T2 constant-Q and T3 auditory banks, paired timing) → 1.2–1.3x at `7e0cb6e`, the cost of evaluating the filters at all; identical output. No code change of its own: B12's cache removed it |
 | B14 | `filterbanks/_frame.py` | A uniform bank that is not painless -- `gabfilters` at its default lattice, any uniform FIR bank -- got the painless formula's diagonal approximation for its dual, tight frame and bounds | `gabfilters` round trip 4.9e-4 (Hann), 0.23 (Gauss) → 5.9e-16, 7.7e-16 by LTFAT's polyphase construction (per coset of bins `w - jN`, an `a x a` block inverted, square-rooted or diagonalised exactly); tight frames 3.6e-15; bounds equal to the SVD's. A singular block (not a frame, e.g. a single-sided bank with `real=False`) gets a pseudo-inverse, eigenvalues below 1e-10 of the operator's scale counting as zero. `gabfilters`' warning removed. Cost: the exact dual has 4817 bins per channel against 1024, so `ifilterbank` takes 73 ms against 30 ms on that bank |
 | B15 | `filterbanks/_frame.py`, `phase/_leglakernel.py` | `gla`/`legla` recomputed the canonical dual on every call; `legla` rebuilt its kernel too | cached by the content of the evaluated filters, returned as copies: a repeated call on the benchmark's bank 35 ms for the dual (3 s to compute exactly); `legla` on the ERB bank 6.9 s → 0.1 s |
-| B16 | `phase/_rtisila.py`, `_gsrtisila.py`, `_lertisila.py`, torch equivalents | `rtisila` was not RTISI-LA: every update re-synthesised and re-analysed the whole signal, *future frames included* (not causal), about a minute and MR-SC -8.7 dB on W52's 3 s excerpt (W52's run at `f5edebe` recorded it as not finishing in 300 s: its timeout helper deadlocked on the returned signal, since corrected in W52); frames were grouped by the numerator of a fractional hop; `lertisila` had no kernel and `gsrtisila` no windows; the references cited other papers | rewritten as PHASERET's algorithm. With a window (`rtisila(s, g, a, M)`): line-by-line ports of all three, checked against PHASERET in Octave (1e-9), 0.4 s and -16.5 dB for the excerpt. With a filter bank: frames of `frame_hop` samples, the partial reconstruction held as its spectrum and updated exactly, Zhu's windows from the bank's atoms (reproduces PHASERET on a bank that is a Gabor frame); about a minute on the benchmark's 513-channel bank, as before, at -16.0 dB. Torch runs the NumPy code |
+| B16 | `phase/_rtisila.py`, `_gsrtisila.py`, `_lertisila.py`, torch equivalents | `rtisila` was not RTISI-LA: every update re-synthesised and re-analysed the whole signal, *future frames included* (not causal), about a minute and MR-SC -8.7 dB on W52's 3 s excerpt (W52's run at `7e0cb6e` recorded it as not finishing in 300 s: its timeout helper deadlocked on the returned signal, since corrected in W52); frames were grouped by the numerator of a fractional hop; `lertisila` had no kernel and `gsrtisila` no windows; the references cited other papers | rewritten as PHASERET's algorithm. With a window (`rtisila(s, g, a, M)`): line-by-line ports of all three, checked against PHASERET in Octave (1e-9), 0.4 s and -16.5 dB for the excerpt. With a filter bank: frames of `frame_hop` samples, the partial reconstruction held as its spectrum and updated exactly, Zhu's windows from the bank's atoms (reproduces PHASERET on a bank that is a Gabor frame); about a minute on the benchmark's 513-channel bank, as before, at -16.0 dB. Torch runs the NumPy code |
 | B17 | `gabor/_dgt.py`, `gabor/_fb.py` | `gabor.dgtreal`/`idgtreal` used the long-window factorisation for every window, where LTFAT uses the filter-bank algorithm for any window shorter than the signal | analysis + synthesis at 65536/1024/256: 121 ms → 7-14 ms (ltfatpy 3.0 ms); equal to the factorisation to 1e-16 on 300 random lattices, and to LTFAT. `gabdual`/`gabtight` of a painless window are `g/d`, `g/sqrt(d)` exactly |
 | B18 | `phase/_constphase.py` | PGHI's heap held `(-magnitude, index, phase)` tuples, so when several neighbours proposed a phase for the same coefficient -- the normal case -- Python's tuple comparison fell through to the proposed *phase* and the numerically smallest one won: an artefact, not a criterion. Found by asking why W52's PGHI row lost 0.3 dB per signal to tifresi's on the same magnitudes; the two gradient estimates agree to 1e-3 relative once the conventions are matched, and each integrator keeps its own result when fed the other's gradients, so only the heap was left | the source's magnitude is the second key and a push counter the third: the proposal integrated from the loudest neighbour wins, equal keys keep insertion order. W52's fifteen signals improve on thirteen (median MR-SC -17.6 → -18.4 dB; against tifresi's PGHI, signal by signal, from 0.3 dB behind to 0.25 dB ahead; clicks 3.7 dB better, vibrato 1.7 dB worse), the test fixture -22.7 → -24.8 dB. Affects every PGHI caller, Gabor and filterbank |
 
 ### Still open, from the same benchmark
 
 Verified, not fixed here. Numbers from W52's `results/t12_findings.json`
-(the published run, at `f5edebe`) unless noted.
+(the published run, at `7e0cb6e`) unless noted.
 
 - **PGHI's heap integration is pure Python**: 2075 ms per excerpt against
   42 ms for tifresi's numba version (49x).
@@ -722,7 +722,7 @@ The same clone had also removed the last two non-strict xfail markers of the kin
 Checked against LTFAT 2.6.0's `filterbankconstphase.m`,
 `comp_filterbankconstphase.m` and `libltfat/src/fbheapint.c`. Regression
 tests: `tests/regressions/test_ltfat_constphase_options.py` (fail on
-`77ebf4d`); measurement: `tests/crosslang/constphase_options_study.py`.
+`53bb8d2`); measurement: `tests/crosslang/constphase_options_study.py`.
 Spectral convergence (SC) is over five banks and ten signals at 16 kHz.
 
 | # | Area | Defect | Was → is |
@@ -733,7 +733,7 @@ Spectral convergence (SC) is over five banks and ten signals at 16 kHz.
 | L4 | `filters/_waveletfilters.py`, `phase/_fbphasegradfrommag.py`, torch equivalent | A Nyquist complement was appended when the top wavelet already sat at Nyquist (the default), duplicating the centre frequency; the estimator divided by the zero gap | no complement there (admissibility predictor treats the top wavelet as the edge; 162 geometries agree with the measured response); a zero-gap side is left out. NaN in 8-52 % of magnitude-path phases → none |
 | L5 | `filters/_waveletfilters.py`, `phase/_constphase.py` | Wavelet filters carried no `fs` (complements the normalised 2.0); the signal path read `fs` from `g[0]` | `fs` in Hz on every filter; explicit `fs`, else the filters' agreed one. Signal-path PGHI on a wavelet bank -4 → -32 dB |
 | L6 | `torch/phase/_fbphasegradfrommag.py` | Per-coefficient Python loop; float32 neighbour positions | vectorised, bit-identical to NumPy in float64, about 300x faster (1.4 s → 5 ms); positions float64 |
-| L7 | CI | `ruff check` and `ruff format --check` failed at `77ebf4d` | clean |
+| L7 | CI | `ruff check` and `ruff format --check` failed at `53bb8d2` | clean |
 | L8 | `filters/_wavelet.py` | The equivalent Cauchy order behind `info["tfr"]` (LTFAT's `wpghi_findalpha`) was not ported: `tfr` = 0 on every channel of Morlet and spline banks | ported; within 5e-5 of a brute-force bandwidth match; magnitude-path NaN phases 80-94 % → none, SC -19 to -29 dB on two speech signals, with `tfr` scaled by 1/2 or 2 costing 3-12 dB |
 
 ## Minor, recorded for completeness

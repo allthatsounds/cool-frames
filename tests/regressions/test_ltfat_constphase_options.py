@@ -68,7 +68,7 @@ for the defects found while comparing the two (2026-09-25).
    on every channel of a Morlet or spline bank and 80-94 % of the
    magnitude-path phases were NaN.  ``wpghi_findalpha``'s search is ported.
 
-Each test fails on 77ebf4d, the commit before these fixes, except those that
+Each test fails on 53bb8d2, the commit before these fixes, except those that
 guard what the fixes must not change.
 """
 
@@ -445,7 +445,7 @@ def test_signal_path_pghi_works_on_a_wavelet_bank():
         s, a, fc, sqtfr=np.sqrt(np.asarray(info["tfr"], float)), fs=fs, rng=0
     )
     sc_sig, sc_mag = _sc_db(g, a, L, s, sig, Ls), _sc_db(g, a, L, s, mag, Ls)
-    # measured -4 dB on 77ebf4d, where the magnitude path reached -30 dB
+    # measured -4 dB on 53bb8d2, where the magnitude path reached -30 dB
     assert sc_sig < -25.0 and sc_sig < sc_mag + 3.0, (sc_sig, sc_mag)
 
 

@@ -40,8 +40,8 @@ one was a 300x slowdown on a path that should have been a shortcut:
    3-bin Nyquist channel at every other one (16 % of all coefficients), and
    ``lowpass='repeat'`` oversampled its lowpass channels 47x.
 
-Every defect has tests that fail on the commit before its fix (1f581bc;
-1d0773b for item 8); the others guard what a fix must not change -- exact
+Every defect has tests that fail on the commit before its fix (4d6b2a8;
+5b5de49 for item 8); the others guard what a fix must not change -- exact
 reconstruction, the frame operator, agreement with a dense oracle.
 """
 
@@ -439,7 +439,7 @@ class TestWaveletEdges:
         """Its wavelets store tails of ~1e-11 past N, which alias onto nothing.
 
         Was: ``filterbankdual`` warned that 75 of 155 channels exceed the
-        painless limit (on 1f581bc and 1d0773b alike), for a bank that
+        painless limit (on 4d6b2a8 and 5b5de49 alike), for a bank that
         reconstructs to 5e-16; counting non-zero bins instead would have
         cost 29 % more coefficients to silence it.
         """
