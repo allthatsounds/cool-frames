@@ -703,6 +703,18 @@ that moved the wavelet bank. Regression test:
 | # | Area | Defect | Was → is |
 |---|---|---|---|
 | G12 | `filters/_waveletfilters.py` (`redtar` branch) | The fractional modes carry the hops as the (M, 2) array [Ls, N]. The branch scaled that whole array (numerator and denominator alike, so the hops did not change) and then took `ceil(L / a_new.ravel())`, a vector of 2M entries, as the new hops. The Nyquist complement's `filterbankresponse` then failed on the shape mismatch | `ValueError: matmul: Input operand 1 has a mismatch in its core dimension 0 ... (size 355 is different from 177)` for every call with `redtar` and `sampling='fractional'` or `'fractionaluniform'` → the effective hops are scaled and kept rational; at fs = 16 kHz, Ls = 32000, 24 bins from 50 Hz, `redtar` 4 and 8 give real redundancy 4.14 and 8.27 (fractional), 4.03 and 8.06 (fractionaluniform), monotone in the target. `regsampling` and `uniform`, which carry 1-D hops, are bit-identical (hops, L and every channel's response compared before and after) |
+## Found while archiving an old clone, 2026-11-14
+
+An older clone of the repository (last commit 2026-08-26, now
+`codeProjects/cool/archive/cool-frames_clone_2026-08-26`) carried an uncommitted fix
+that never reached this repository. Regression test:
+`tests/regressions/test_m_channel_count_2026_11_14.py`.
+
+| # | Area | Defect | Was → is |
+|---|---|---|---|
+| H1 | `filters/_design.py` (`audfilters`), `filters/_greenwoodfilters.py` (`greenwoodfilters`) | With `M` given, the spacing is span / (M - 1) and the number of inner channels was floor(span / spacing) + 1. In floating point span / spacing can land a hair below M - 1, and floor() then dropped a channel, so the bank stopped one spacing short of fmax: `audfilters(16000, 4096, fmin=100, fmax=6000, M=50)` built 49 inner channels. On a sweep of 2380 calls per designer (fs 8, 16, 22.05, 44.1 and 48 kHz; four fmin/fmax pairs below Nyquist; M = 2..120), 127 `audfilters` and 137 `greenwoodfilters` banks were one channel short | a relative tolerance of 1e-9 on the ratio before floor(); every bank of the sweep has M inner channels ending at fmax, and the 24 default banks (no `M`) checked are unchanged |
+
+The same clone had also removed the last two non-strict xfail markers of the kind listed under G1-G11 ("FISTA step size depends on frame bound B which is underestimated", in `test_prop_sparse_solvers.py`), which stood for the frame-bound defect fixed on 2026-06-12. They are removed here too. The two FISTA tests skip until the sparse solvers exist; when they do, a failure will show.
 
 ## Minor, recorded for completeness
 

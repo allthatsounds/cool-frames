@@ -47,6 +47,20 @@ produce different (and correct) numbers — and two are **breaking API changes**
 
 ### Fixed
 
+- **`filterbankconstphase` says so when it falls back to zero phase
+  gradients.** `sqtfr` is documented as required on the magnitude path, and
+  omitting it has always been a documented fallback rather than an error: the
+  gradients become zero and PGHI degenerates to zero-phase reconstruction.
+  Documentation cannot reach a caller who simply forgot the keyword, though,
+  and the cost is not subtle -- on a 24 kHz Gabor bank with a 20 ms Hann
+  window it is -0.7 dB of spectral convergence against -26.3 dB with the
+  ratios supplied, which reads as a broken codec rather than a missing
+  argument. The fallback now emits a `UserWarning` naming
+  `sqrt(info['tfr'])` as the source. Passing `tgrad` and `fgrad` explicitly
+  remains the documented way to ask for zero gradients deliberately, and
+  stays silent; so does the signal path, which builds its own gradients from
+  the filters. `tests/phase/test_sqtfr_warning.py` pins all four cases.
+
 - **`decolbfgs` (NumPy) never ran its optimiser.** The analytic gradient
   contradicted the objective — it used `conj(c)` where the Wirtinger derivative
   calls for `c`, and mis-handled the factor implied by single-sided synthesis.
@@ -119,6 +133,35 @@ produce different (and correct) numbers — and two are **breaking API changes**
   now report iterations.
 
 ### Added
+
+- **`filterbankdual(..., time_support=(back, fwd))`: duals with a constrained
+  window support in time** (both backends) — for a Gabor bank, the dual window
+  is confined to time lags `[-back, +fwd]` in samples. Latency is the point:
+  synthesis reaches `back` samples before a coefficient's centre, so that
+  extent is what a low-latency decoder pays. On a 24 kHz bank with a 20 ms
+  Hann window, a 2.5 ms hop and a 960-point FFT, the canonical dual reaches
+  239 samples back and the constrained one 120 — 32.5 ms against 27.5 ms of
+  total latency, either side of a 30 ms deadline.
+
+  A closed form, because the window is painless *in time*. With `W <= M` the
+  Gabor frame operator is diagonal in time and perfect reconstruction is one
+  scalar equation per residue class of the hop, so the minimum-norm dual on a
+  support `S` is
+  `gamma = g / (M * sum_{s in S, s = r mod a} |g(s)|^2)` -- one division per
+  sample, no iteration. That is exact in the filterbank path: the round trip
+  is -305 dB for the full support and for `back` held at 120 and at 60, at
+  every signal length tested, including lengths where the filters' frequency
+  support exceeds the filterbank painless limit `N = L/a` and `gabfilters`
+  warns that the canonical dual is approximate. The two painless conditions
+  are not the same one: that warning concerns support in *frequency*, while
+  the identity above needs only `W <= M` in *time*.
+  `tests/gabor/test_dual_time_support.py` pins the reconstruction, the
+  narrowing of the support, and the noise gain the constraint costs --
+  +0.17 dB for `back` 239 -> 120 and +0.98 dB for 239 -> 60 on the bank
+  above. A support that misses a residue class of the hop admits no dual at
+  all, and raises. Note that this constrains the dual in *time*, which is a
+  different thing from the frequency support on which each channel's response
+  is stored.
 
 - **`cool_frames.gabor`: the discrete Gabor transform** (NumPy backend) —
   `dgt`, `idgt`, `dgtreal`, `idgtreal`, `gabdual`, `gabtight`,
@@ -1293,6 +1336,15 @@ oracle-separability study (`DEFECT_REGISTER.md`, G12).
   appended afterwards). `regsampling` and `uniform` are bit-identical.
   Note that a low `redtar` on a Cauchy bank is not painless (the same call
   reports `painless_ratio` 7.7); the bank is reported as such, as before.
+### With `M` given, `audfilters` and `greenwoodfilters` build M channels
+
+- **Behavioural change:** with `M` given, the channel count came from
+  floor(span / spacing) + 1 with spacing = span / (M - 1), and in floating
+  point the ratio can land a hair below M - 1: about 5 % of calls built
+  M - 1 inner channels and stopped one spacing short of fmax
+  (`audfilters(16000, 4096, fmin=100, fmax=6000, M=50)` built 49). The ratio
+  now gets a relative tolerance of 1e-9 before floor(). Banks designed
+  without `M` are unchanged (`DEFECT_REGISTER.md` H1).
 
 ## 0.1.0
 
