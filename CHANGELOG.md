@@ -1345,6 +1345,86 @@ oracle-separability study (`DEFECT_REGISTER.md`, G12).
   (`audfilters(16000, 4096, fmin=100, fmax=6000, M=50)` built 49). The ratio
   now gets a relative tolerance of 1e-9 before floor(). Banks designed
   without `M` are unchanged (`DEFECT_REGISTER.md` H1).
+### `filterbankconstphase` against LTFAT's own options
+
+Found while checking cool-frames' PGHI against LTFAT's `filterbankconstphase`
+line by line (2026-09-25). Regression tests:
+`tests/regressions/test_ltfat_constphase_options.py`, which fail on `77ebf4d`;
+the measurement script is `tests/crosslang/constphase_options_study.py`.
+
+**New options with LTFAT's defaults: `scaling='natural'`,
+`phasemagrel='gabor'`, `gderivweight=0.5`.** The magnitude path hard-coded the
+equivalent of LTFAT's `'peakscaling'` and `'wavelet'` and offered no choice.
+Both now act on the magnitude-only gradient estimate, as in LTFAT. Over five
+banks and ten signals (seven of LTFAT's test signals and three others,
+fs = 16 kHz) LTFAT's defaults improve spectral convergence on 28 of 50 pairs
+and cost at most 0.28 dB on 9; on `waveletfilters` by 2.0 dB on average and up
+to 4.1 dB. LTFAT also orders its heap by the scaled magnitudes; that was worse
+on 28 of the 50 pairs with exact gradients and no better on average with
+estimated ones, so the heap keeps the magnitudes as given.
+**Behavioural change** on the magnitude path; pass
+`scaling='peak', phasemagrel='wavelet'` for the old estimate.
+
+**Fixed: the heap ignored `tol`.** It integrated through the coefficients below
+the threshold and randomised them only afterwards, so an island cut off from
+the seed by the noise floor was entered at its quietest edge along a path
+through noise. Below-`tol` coefficients are now closed and every island is
+seeded at its own loudest coefficient (LTFAT's `comp_filterbankheapint`). A
+descending sequence of thresholds runs LTFAT's multi-pass
+(`comp_filterbankmaskedheapint`); its default `[1e-1, 1e-10]` is available but
+not the default, since it lost to a single `1e-6` on 20 of the 50 pairs, by up
+to 7.3 dB, and won on 9, by up to 2.9 dB. `heap_pghi` takes `known` and
+`known_phase` for the continuation.
+
+**Fixed: fractional hops were truncated to their numerator** on both paths and
+in `comp_filterbankneighbors` (a hop of 16000/55 became 16000). Magnitude-path
+PGHI on `audfilters(sampling='fractional')` scored -4.8 dB on white noise
+where the same bank with integer hops scored -9.7 dB; the two now score -10.1
+and -10.1 dB.
+
+**Fixed: `waveletfilters` appended a second Nyquist channel.** With the top
+wavelet already centred at Nyquist -- the default, since `fmax` defaults to
+fs/2 -- the Nyquist complement was still added, a few bins wide and at the
+same centre frequency. The magnitude estimator divides by the centre-frequency
+gap between adjacent channels, so that pair was NaN and the heap spread it into
+8-52 % of the phases in the five configurations measured. The complement is
+now added only when the top wavelet lies below Nyquist (the admissibility
+predictor treats a top wavelet at Nyquist as the edge channel), and both
+estimators leave out a side whose gap is zero.
+
+**Fixed: `waveletfilters` did not stamp the sampling rate on its filters**, and
+the signal path of `filterbankconstphase` read `fs` from the first filter alone.
+The wavelets carried none and the complements the normalised 2.0 of their
+construction, so every centre frequency was taken at thousands of times its
+value: PGHI with exact gradients scored -4 dB on a wavelet bank where the
+magnitude path reached -30 dB (now -32 dB). Every filter carries fs in Hz; the
+signal path uses an explicit `fs` first, then the filters' own, which must
+agree.
+
+**The torch magnitude estimator is vectorised.** It looped over coefficients in
+Python: 1.4 s against 5 ms on a 4000-sample ERB bank, and the W22 paper
+measured 14.6 s against 0.17 s per training step. The new form is
+bit-identical to the NumPy estimator in float64 (the loop differed by up to
+5e-10) and differentiable; its neighbour positions are float64, exact beyond
+the 2**24 samples float32 holds.
+
+**Fixed: `waveletfilters` had no time-frequency ratio for Morlet and spline
+wavelets.** Each channel's `tfr` comes from an equivalent Cauchy order, which
+LTFAT finds with `wpghi_findalpha` for every wavelet but the Cauchy one; the
+port left it undefined, so `info["tfr"]` was 0 on every channel of a
+`'morlet'`, `'fbsp'`, `'analyticsp'` or `'cplxsp'` bank and 80-94 % of the
+magnitude-path phases were NaN. The search is ported; it matches a brute-force
+bandwidth match to 5e-5 (Morlet, B-spline). Magnitude-path PGHI on these
+banks now reaches -19 to -29 dB on two speech signals, and scaling the `tfr`
+by 1/2 or 2 costs 3-12 dB there, so the value is where it should be. `'cauchy'` and `'morse'` keep `alpha`: in LTFAT's parametrisation a Morse
+wavelet's time-bandwidth product `(alpha - 1)/2` does not depend on `gamma`
+(LTFAT's `'morse'` branch passes the order where `wpghi_findalpha` expects
+alpha). That is also why LTFAT's unqualified `'cauchy'`, which is a Morse
+wavelet with `gamma = 3` whatever its documentation says, still gets the right
+`tfr`.
+
+**CI lint was red at `77ebf4d`** (an unsorted import in
+`test_benchmark_findings.py`, two files not formatted); fixed.
 
 ## 0.1.0
 

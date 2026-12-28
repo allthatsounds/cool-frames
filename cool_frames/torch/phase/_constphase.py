@@ -36,6 +36,10 @@ def filterbankconstphase(
     # not assignable to it.  The wrapper should state the same contract as the
     # thing it wraps.
     rng: np.random.Generator | int | None = None,
+    *,
+    scaling: str | np.ndarray = "natural",
+    phasemagrel: str = "gabor",
+    gderivweight: float = 0.5,
 ) -> tuple[list[torch.Tensor], list[torch.Tensor]]:
     """Phase reconstruction using heap-based PGHI (wraps NumPy).
 
@@ -58,8 +62,10 @@ def filterbankconstphase(
     a : hop sizes
     L : DFT length
     fc : centre frequencies (optional)
-    tol : magnitude threshold
+    tol : magnitude threshold, or a descending sequence of them
     tgrad, fgrad : pre-computed phase gradients (optional)
+    scaling, phasemagrel, gderivweight : as for the NumPy function (LTFAT's
+        options; the scaling orders the heap on this path)
 
     Returns
     -------
@@ -119,6 +125,9 @@ def filterbankconstphase(
         sqtfr=sqtfr,
         fs=fs,
         rng=rng,
+        scaling=scaling,
+        phasemagrel=phasemagrel,
+        gderivweight=gderivweight,
     )
 
     c_np, mask_np = result

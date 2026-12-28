@@ -97,7 +97,7 @@ def comp_filterbankneighbors(
     adjustment that happens in ``filterbankconstphase.m``).
     """
     # Convert to numpy for computation, then convert back to torch
-    a_np = np.asarray(a, dtype=int).ravel()
+    a_np = np.asarray(a, dtype=float).ravel()  # rational for a fractional bank
     N_np = np.asarray(N, dtype=int).ravel()
     assert len(a_np) == M and len(N_np) == M
 
@@ -192,7 +192,9 @@ def comp_filterbankneighbors(
 
     # Convert to torch
     NEIGH_t = torch.from_numpy(NEIGH).to(torch.int64)
-    posInfo_t = torch.from_numpy(posInfo).to(torch.float32)
+    # float64: the positions are sample indices up to L, which float32 holds
+    # exactly only up to 2**24 (about six minutes at 44.1 kHz).
+    posInfo_t = torch.from_numpy(posInfo).to(torch.float64)
 
     return NEIGH_t, posInfo_t
 
@@ -248,143 +250,107 @@ def comp_filterbankphasegradfrommag(
         Log-magnitude.
     """
     abss = abss.ravel()
+    dev, dt = abss.device, abss.dtype
     N_np = np.asarray(N, dtype=int).ravel()
     a_np = np.asarray(a, dtype=float).ravel()
-    sqtfr_t = torch.as_tensor(sqtfr, dtype=abss.dtype, device=abss.device).ravel()
-    fc_t = torch.as_tensor(fc, dtype=abss.dtype, device=abss.device).ravel()
+    sqtfr_t = torch.as_tensor(sqtfr, dtype=dt, device=dev).ravel()
+    fc_t = torch.as_tensor(fc, dtype=dt, device=dev).ravel()
 
     Nsum = int(np.sum(N_np))
     assert abss.shape[0] == Nsum
     assert NEIGH.shape == (6, Nsum)
     assert posInfo.shape == (2, Nsum)
 
-    L = int(a_np[0] * N_np[0])  # transform length
-    difforder = 2
+    L = float(a_np[0] * N_np[0])  # transform length (the NumPy estimator's float)
     fac = gderivweight
 
-    logs = torch.log(abss + torch.finfo(abss.dtype).tiny)
+    # Vectorised.  Until 0.1.1 this looped over coefficients in Python and
+    # wrote each result into a tensor in place: one second of an ERB bank took
+    # seconds forward and longer backward, 14.6 s per training step against
+    # 0.17 s for this form (measured in the W22 paper's package, which carried
+    # a vendored copy of it).  Every expression below is the loop's, applied to
+    # all coefficients at once through gathers over ``NEIGH``.
+    starts = np.concatenate([[0], np.cumsum(N_np)])
+    chan = np.repeat(np.arange(M), N_np)
+    n_in = np.arange(Nsum) - starts[chan]
+    ch = torch.as_tensor(chan, device=dev)
+
+    logs = torch.log(abss + torch.finfo(dt).tiny)
 
     # ----- fgrad: frequency-direction phase gradient -----
     # Per-channel periodic derivative of log-magnitude along time
-    fgrad = torch.zeros_like(abss)
-    chanStart = 0
-    for m in range(M):
-        Nm = N_np[m]
-        idx = slice(chanStart, chanStart + Nm)
-        fgrad[idx] = _pderiv(logs[idx], difforder) / Nm
-        chanStart += Nm
+    # (``_pderiv(logs[channel], 2) / Nm``).
+    nxt = torch.as_tensor(starts[chan] + (n_in + 1) % N_np[chan], device=dev)
+    prv = torch.as_tensor(starts[chan] + (n_in - 1) % N_np[chan], device=dev)
+    Nm_e = torch.as_tensor(N_np[chan], dtype=dt, device=dev)
+    fgrad = Nm_e * (logs[nxt] - logs[prv]) / 2.0 / Nm_e
 
     # ----- tgrad: time-direction phase gradient -----
-    # Uses frequency neighbours to estimate the frequency derivative of
-    # log-magnitude, weighted by channel distance and inverse tfr.
-    tgrad = torch.zeros_like(abss)
+    # Mean over the valid neighbours on each side of the one-sided difference
+    # of log-magnitude, moved to the centre coefficient's time instant with
+    # ``dist * fgrad``.  The above side forms ``logs[nb] - logs[w]`` and
+    # subtracts the correction; the below side forms the difference the other
+    # way round, so the same correction is ADDED (the sign this backend once
+    # had wrong: 1.53e-02 in tgrad on interior channels).
+    w_idx = torch.arange(Nsum, device=dev)
+    pos = posInfo[1].to(device=dev, dtype=torch.float64)
+    a_elem = torch.as_tensor(a_np[chan], dtype=torch.float64, device=dev)
 
-    chanStart = 0
-    for m in range(M):
-        Nm = N_np[m]
-        denom = sqtfr_t[m] ** 2 * (np.pi * L)
-
-        # Precompute above/below nom/denom
-        aboveNom: torch.Tensor | float = 0.0
-        aboveDenom = 1.0
-        belowNom: torch.Tensor | float = 0.0
-        belowDenom = 1.0
-
-        if m < M - 1:
-            if do_tfrdiff:
-                aboveNom = fac * (sqtfr_t[m + 1] - sqtfr_t[m]) / sqtfr_t[m]
-            aboveDenom = float((fc_t[m + 1] - fc_t[m]).item())
-
-        if m > 0:
-            if do_tfrdiff:
-                belowNom = fac * (sqtfr_t[m] - sqtfr_t[m - 1]) / sqtfr_t[m]
-            belowDenom = float((fc_t[m] - fc_t[m - 1]).item())
-
-        temp = torch.zeros(Nm, dtype=abss.dtype, device=abss.device)
-        for n in range(Nm):
-            w = chanStart + n
-
-            # --- Above neighbours (rows 4, 5 of NEIGH) ---
-            tempValAbove = torch.tensor(0.0, dtype=abss.dtype, device=abss.device)
-            numNeighAbove = 0
-            for jj in [4, 5]:
-                neigh = int(NEIGH[jj, w].item())
-                if neigh >= 0:
-                    numNeighAbove += 1
-                    dist = (posInfo[1, neigh] - posInfo[1, w]) / a_np[m]  # type: ignore[index]
-                    tempValAbove += logs[neigh] - logs[w] - dist * fgrad[w]  # type: ignore[index]
-            if numNeighAbove > 0:
-                tempValAbove /= numNeighAbove
-
-            # --- Below neighbours (rows 2, 3 of NEIGH) ---
-            tempValBelow = torch.tensor(0.0, dtype=abss.dtype, device=abss.device)
-            numNeighBelow = 0
-            for jj in [2, 3]:
-                neigh = int(NEIGH[jj, w].item())
-                if neigh >= 0:
-                    numNeighBelow += 1
-                    dist = (posInfo[1, neigh] - posInfo[1, w]) / a_np[m]  # type: ignore[index]
-                    # Sign: both branches adjust the neighbour to the centre
-                    # coefficient's time instant, but they form the difference
-                    # in opposite orders.  The above branch computes
-                    # ``logs[neigh] - logs[w]`` and subtracts ``dist*fgrad[w]``;
-                    # here the difference runs the other way, so the same
-                    # correction has to be ADDED.
-                    #
-                    # This backend kept the wrong sign after the NumPy copy was
-                    # fixed -- the same asymmetry that left the centre-frequency
-                    # term behind for a whole release, and for the same reason:
-                    # nothing internal calls this function.  It cost 1.53e-02 in
-                    # tgrad on *interior* channels, which is what
-                    # test_phase_gradient_estimators_agree_between_backends
-                    # exists to catch.
-                    tempValBelow += logs[w] - logs[neigh] + dist * fgrad[w]  # type: ignore[index]
-            if numNeighBelow > 0:
-                tempValBelow /= numNeighBelow
-
-            # Each side is a one-sided difference quotient estimating the same
-            # frequency-derivative of the log-magnitude.  Interior channels have
-            # both; the DC and Nyquist complements have only one, and summing
-            # the available sides leaves those two at half the interior
-            # scaling.  That is what LTFAT does, and measuring both against the
-            # exact signal path showed it is also the more accurate choice on
-            # the DC channel (1.4-2.0x lower error, five of five probes across
-            # three designers).  This backend has no `edge_mode` switch: it
-            # tracks the NumPy default, which is now 'ltfat'.  See
-            # ``cool_frames/numpy/phase/_fbphasegradfrommag.py`` for the table.
-            sides = []
-            if m < M - 1:
-                sides.append((tempValAbove + aboveNom) / aboveDenom)
-            if m > 0:
-                sides.append((tempValBelow + belowNom) / belowDenom)
-            if sides:
-                acc = sides[0]
-                for extra in sides[1:]:
-                    acc = acc + extra
-                temp[n] = acc
+    def _side(rows, sign):
+        acc = torch.zeros_like(logs)
+        cnt = torch.zeros(Nsum, dtype=torch.int64, device=dev)
+        for jj in rows:
+            nb = NEIGH[jj].to(dev)
+            ok = nb >= 0
+            nbs = torch.where(ok, nb, w_idx)
+            dist = ((pos[nbs] - pos) / a_elem).to(dt)
+            if sign > 0:
+                term = logs[nbs] - logs - dist * fgrad
             else:
-                temp[n] = 0.0
+                term = logs - logs[nbs] + dist * fgrad
+            acc = acc + torch.where(ok, term, torch.zeros_like(term))
+            cnt = cnt + ok.to(torch.int64)
+        return acc / cnt.clamp(min=1).to(dt), cnt > 0
 
-        # ``fc`` is a *normalised* centre frequency in [0, 2] (2 == fs).  The
-        # difference quotient above estimates the *deviation* of the
-        # instantaneous frequency from the channel's centre frequency, while the
-        # heap integrator consumes the absolute value.  Omitting this term left
-        # tgrad off by the centre frequency itself.
-        #
-        # This backend kept the defect for a whole release after the NumPy one
-        # was fixed, because nothing internal calls it — the torch
-        # ``filterbankconstphase`` delegates to NumPy — so no test went red.  On
-        # a 660 Hz tone at fs = 4000 it returned -0.0509 where the truth is
-        # 0.3300.  The parity test now pins the two backends together.
-        tgrad[chanStart : chanStart + Nm] = temp / denom + fc_t[m]
-        chanStart += Nm
+    above, _ = _side((4, 5), +1)
+    below, _ = _side((2, 3), -1)
 
-    # ----- Scale fgrad by tfr² / (2π) * N(m) -----
-    chanStart = 0
-    for m in range(M):
-        Nm = N_np[m]
-        idx = slice(chanStart, chanStart + Nm)
-        fgrad[idx] = fgrad[idx] * sqtfr_t[m] ** 2 / (2 * np.pi) * Nm
-        chanStart += Nm
+    # Per-channel constants.  A side whose neighbour channel has the same
+    # centre frequency carries no frequency derivative and is left out, as if
+    # the neighbour were absent; dividing by its zero gap made the channel NaN
+    # (waveletfilters used to append a second Nyquist channel that did this).
+    gap_above = torch.zeros(M, dtype=dt, device=dev)
+    gap_below = torch.zeros(M, dtype=dt, device=dev)
+    if M > 1:
+        gap_above[:-1] = fc_t[1:] - fc_t[:-1]
+        gap_below[1:] = fc_t[1:] - fc_t[:-1]
+    has_above = gap_above != 0
+    has_below = gap_below != 0
+    nom_above = torch.zeros(M, dtype=dt, device=dev)
+    nom_below = torch.zeros(M, dtype=dt, device=dev)
+    if do_tfrdiff and M > 1:
+        nom_above[:-1] = fac * (sqtfr_t[1:] - sqtfr_t[:-1]) / sqtfr_t[:-1]
+        nom_below[1:] = fac * (sqtfr_t[1:] - sqtfr_t[:-1]) / sqtfr_t[1:]
+    one = torch.ones_like(gap_above)
+    side_a = (above + nom_above[ch]) / torch.where(has_above, gap_above, one)[ch]
+    side_b = (below + nom_below[ch]) / torch.where(has_below, gap_below, one)[ch]
+    zero = torch.zeros_like(logs)
+
+    # Each side estimates the same frequency derivative; interior channels
+    # have both and their SUM is taken, the DC and Nyquist complements have
+    # one and come out at half the interior scaling.  That is LTFAT's rule
+    # and the NumPy backend's default (``edge_mode='ltfat'``), where the table
+    # of measurements behind the choice lives.
+    temp = torch.where(has_above[ch], side_a, zero) + torch.where(has_below[ch], side_b, zero)
+
+    # ``fc`` is a *normalised* centre frequency in [0, 2] (2 == fs).  The
+    # difference quotient estimates the *deviation* of the instantaneous
+    # frequency from the channel's centre; the heap integrator consumes the
+    # absolute value, so the centre frequency is added back.
+    denom = (sqtfr_t**2 * (np.pi * L))[ch]
+    tgrad = temp / denom + fc_t[ch]
+
+    # ----- Scale fgrad by tfr / (2 pi) * N(m) -----
+    fgrad = fgrad * (sqtfr_t**2)[ch] / (2 * np.pi) * Nm_e
 
     return tgrad, fgrad, logs

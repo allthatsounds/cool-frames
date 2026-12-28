@@ -11,7 +11,8 @@ Every defect the audit recorded is now fixed, as are the backend API
 divergences found afterwards. The comparative benchmark of 2026-09-19 added
 seventeen more, all fixed, and one still open (PGHI's heap integration, a
 speed item); both lists are in the section of that name below, with two
-LTFAT discrepancies found while fixing them. The three reporting defects the
+LTFAT discrepancies found while fixing them. A comparison of
+`filterbankconstphase` with LTFAT's on 2026-09-25 added eight, all fixed. The three reporting defects the
 coverage pass pinned rather than fixed are fixed too.
 
 Legend: **FIXED** — corrected and covered by the test suite · **OPEN** — verified,
@@ -715,6 +716,25 @@ that never reached this repository. Regression test:
 | H1 | `filters/_design.py` (`audfilters`), `filters/_greenwoodfilters.py` (`greenwoodfilters`) | With `M` given, the spacing is span / (M - 1) and the number of inner channels was floor(span / spacing) + 1. In floating point span / spacing can land a hair below M - 1, and floor() then dropped a channel, so the bank stopped one spacing short of fmax: `audfilters(16000, 4096, fmin=100, fmax=6000, M=50)` built 49 inner channels. On a sweep of 2380 calls per designer (fs 8, 16, 22.05, 44.1 and 48 kHz; four fmin/fmax pairs below Nyquist; M = 2..120), 127 `audfilters` and 137 `greenwoodfilters` banks were one channel short | a relative tolerance of 1e-9 on the ratio before floor(); every bank of the sweep has M inner channels ending at fmax, and the 24 default banks (no `M`) checked are unchanged |
 
 The same clone had also removed the last two non-strict xfail markers of the kind listed under G1-G11 ("FISTA step size depends on frame bound B which is underestimated", in `test_prop_sparse_solvers.py`), which stood for the frame-bound defect fixed on 2026-06-12. They are removed here too. The two FISTA tests skip until the sparse solvers exist; when they do, a failure will show.
+
+## Found comparing `filterbankconstphase` with LTFAT, 2026-09-25
+
+Checked against LTFAT 2.6.0's `filterbankconstphase.m`,
+`comp_filterbankconstphase.m` and `libltfat/src/fbheapint.c`. Regression
+tests: `tests/regressions/test_ltfat_constphase_options.py` (fail on
+`77ebf4d`); measurement: `tests/crosslang/constphase_options_study.py`.
+Spectral convergence (SC) is over five banks and ten signals at 16 kHz.
+
+| # | Area | Defect | Was → is |
+|---|---|---|---|
+| L1 | `phase/_constphase.py` | The magnitude path hard-coded LTFAT's `'peakscaling'` and `'wavelet'` against LTFAT's defaults `'naturalscaling'` and `'gabor'`, with no option | options `scaling`, `phasemagrel`, `gderivweight` with LTFAT's defaults, on the gradient estimate; SC better on 28 of 50 pairs, at most 0.28 dB worse on 9, `waveletfilters` 2.0 dB better on average. The heap keeps the unscaled order (LTFAT's scaled order: worse on 28 pairs with exact gradients) |
+| L2 | `phase/_constphase.py` | `heap_pghi` accepted `tol` and ignored it: it integrated through the noise floor from a single seed | below-`tol` coefficients closed, islands seeded at their peak (LTFAT's rule); `tol` may be a descending sequence (LTFAT's multi-pass, `known`/`known_phase`); single `1e-6` kept as the default, LTFAT's `[1e-1, 1e-10]` lost on 20 of 50 pairs |
+| L3 | `phase/_constphase.py`, `phase/_fbphasegradfrommag.py`, torch equivalent | Fractional hops truncated to their numerator (16000/55 → 16000) in the neighbours, the estimator and the heap, on both paths | rational hops throughout; `audfilters(sampling='fractional')` magnitude path on white noise -4.8 → -10.1 dB (integer hops: -9.7 → -10.1 dB) |
+| L4 | `filters/_waveletfilters.py`, `phase/_fbphasegradfrommag.py`, torch equivalent | A Nyquist complement was appended when the top wavelet already sat at Nyquist (the default), duplicating the centre frequency; the estimator divided by the zero gap | no complement there (admissibility predictor treats the top wavelet as the edge; 162 geometries agree with the measured response); a zero-gap side is left out. NaN in 8-52 % of magnitude-path phases → none |
+| L5 | `filters/_waveletfilters.py`, `phase/_constphase.py` | Wavelet filters carried no `fs` (complements the normalised 2.0); the signal path read `fs` from `g[0]` | `fs` in Hz on every filter; explicit `fs`, else the filters' agreed one. Signal-path PGHI on a wavelet bank -4 → -32 dB |
+| L6 | `torch/phase/_fbphasegradfrommag.py` | Per-coefficient Python loop; float32 neighbour positions | vectorised, bit-identical to NumPy in float64, about 300x faster (1.4 s → 5 ms); positions float64 |
+| L7 | CI | `ruff check` and `ruff format --check` failed at `77ebf4d` | clean |
+| L8 | `filters/_wavelet.py` | The equivalent Cauchy order behind `info["tfr"]` (LTFAT's `wpghi_findalpha`) was not ported: `tfr` = 0 on every channel of Morlet and spline banks | ported; within 5e-5 of a brute-force bandwidth match; magnitude-path NaN phases 80-94 % → none, SC -19 to -29 dB on two speech signals, with `tfr` scaled by 1/2 or 2 costing 3-12 dB |
 
 ## Minor, recorded for completeness
 

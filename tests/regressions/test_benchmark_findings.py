@@ -374,16 +374,24 @@ def test_reassigned_spectrogram_deviation(f0):
 
 
 class TestWaveletEdges:
+    @pytest.mark.parametrize("top", ["nyquist", "below"])
     @pytest.mark.parametrize("sampling", ["regsampling", "fractional"])
     @pytest.mark.parametrize("fs, Ls", [(8000, 4096), (22050, 16000)])
-    def test_complements_are_not_oversampled(self, fs, Ls, sampling):
-        """Was: DC channel N = L (hop 1), Nyquist N = L/2 for a 3-bin support."""
+    def test_complements_are_not_oversampled(self, fs, Ls, sampling, top):
+        """Was: DC channel N = L (hop 1), Nyquist N = L/2 for a 3-bin support.
+
+        With the default ``fmax`` the top wavelet is centred at Nyquist and no
+        Nyquist complement is appended (it used to be, as a second channel at
+        fs/2: test_ltfat_constphase_options.py), so only the DC complement is
+        checked there; ``top='below'`` keeps both."""
         from cool_frames.numpy.filters import waveletfilters
 
-        g, a, _fc, L, info = waveletfilters(fs, Ls, sampling=sampling)
+        kw = {} if top == "nyquist" else dict(fmax=0.4 * fs)
+        g, a, _fc, L, info = waveletfilters(fs, Ls, sampling=sampling, **kw)
         s, N = _supports_and_lengths(g, a, L)
         assert info["painless"] and not np.any(s > N + 1e-9)
-        for m in (0, len(g) - 1):
+        assert np.all(np.diff(_fc) > 0)
+        for m in (0,) if top == "nyquist" else (0, len(g) - 1):
             if sampling == "fractional":
                 assert N[m] == s[m], f"channel {m}: N = {N[m]:.0f} for {s[m]} bins"
             else:

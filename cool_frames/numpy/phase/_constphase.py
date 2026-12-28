@@ -109,6 +109,8 @@ def heap_pghi(
     fc_norm: np.ndarray,
     tol: float = 1e-6,
     phasetype: int = 0,
+    known: np.ndarray | None = None,
+    known_phase: np.ndarray | None = None,
 ) -> np.ndarray:
     """Heap-based phase gradient integration (WPGHI) for filterbanks.
 
@@ -127,6 +129,20 @@ def heap_pghi(
     coefficient it takes the one integrated from the loudest neighbour
     (see the comment on the heap key below).
 
+    Coefficients at or below ``tol`` times the peak magnitude are never
+    integrated and never integrated *through*: their phase is left at 0 for
+    the caller to fill in.  When the heap runs dry, the loudest coefficient
+    not yet reached is the seed of the next island, with phase 0 -- LTFAT's
+    ``comp_filterbankheapint`` rule.  (Until 0.1.1 ``tol`` was accepted and
+    ignored here: the heap integrated through the noise floor, so an island
+    separated from the seed by quiet coefficients was entered at its quietest
+    edge along a path through noise instead of being seeded at its peak.)
+
+    ``known`` / ``known_phase`` continue an earlier pass, as LTFAT's
+    ``comp_filterbankmaskedheapint`` does: the coefficients in ``known`` keep
+    their phase and every one of them that borders an unknown coefficient
+    proposes a phase for it.
+
     Parameters
     ----------
     abss    : (Nsum,) magnitude array (concatenated over channels)
@@ -136,8 +152,11 @@ def heap_pghi(
     a_int   : list of M integer hop sizes
     fc_norm : (M,) normalised centre frequencies in [0, 2]
               (fc_Hz / fs * 2, so 0 = DC, 1.0 = Nyquist)
-    tol     : relative magnitude threshold for "reliable" phase
+    tol     : relative magnitude threshold; coefficients at or below
+              ``tol * max(abss)`` are not integrated
     phasetype : 0 = freq-invariant, 1 = time-invariant
+    known   : (Nsum,) bool, optional.  Coefficients whose phase is given.
+    known_phase : (Nsum,) float, optional.  Their phase (read where ``known``).
 
     Returns
     -------
@@ -168,25 +187,37 @@ def heap_pghi(
            pp. 1091–1101, 2017. doi:10.1109/TASLP.2017.2678166
     """
     M = len(N)
+    abss = np.asarray(abss, dtype=float)
     Nsum = int(sum(N))
     phase = np.zeros(Nsum)
-    visited = np.zeros(Nsum, dtype=bool)
+    if Nsum == 0:
+        return phase
 
     # Channel offset table
     offsets = np.zeros(M + 1, dtype=int)
     for m in range(M):
         offsets[m + 1] = offsets[m] + N[m]
+    chan_of = np.repeat(np.arange(M), N)
 
-    def flat_idx(m: int, n: int) -> int:
-        return offsets[m] + n % N[m]  # type: ignore[no-any-return]
+    # Below-threshold coefficients are closed from the start: never pushed,
+    # never popped, never a step of anyone's path.
+    absthr = float(np.max(abss)) * tol
+    blocked = abss <= absthr
+    visited = np.zeros(Nsum, dtype=bool)
+    if known is not None:
+        known = np.asarray(known, dtype=bool).ravel()
+        if known_phase is None:
+            raise ValueError("heap_pghi: known_phase is required with known")
+        phase[known] = np.asarray(known_phase, dtype=float).ravel()[known]
+        visited |= known
 
     order = 0  # push counter, the heap's last tie-break
 
     # --- Convert gradients to radians ---
-    tgradw = tgrad * math.pi
-    fgradw = -fgrad * math.pi
+    tgradw = np.asarray(tgrad, dtype=float) * math.pi
+    fgradw = -np.asarray(fgrad, dtype=float) * math.pi
 
-    # --- Helper: push all unvisited neighbours of (m, n) onto the heap ---
+    # --- Helper: push all open neighbours of coefficient fi onto the heap ---
     #
     # A coefficient is usually proposed by several neighbours, each carrying a
     # phase integrated along its own path, and the first proposal popped wins.
@@ -206,8 +237,12 @@ def heap_pghi(
     #      dB of spectral convergence on the W52 benchmark's STFT task;
     #   3. a push counter, so that equal keys keep insertion order and the
     #      result never depends on how floats happen to compare.
-    def _push_neighbours(m: int, n: int, fi: int, heap: list):
-        """Compute phase for each unvisited neighbour and push onto heap."""
+    heap: list = []
+
+    def _push_neighbours(fi: int) -> None:
+        nonlocal order
+        m = int(chan_of[fi])
+        n = fi - int(offsets[m])
         src_phase = phase[fi]
         src_mag = -abss[fi]
 
@@ -216,84 +251,124 @@ def heap_pghi(
             heapq.heappush(heap, (-abss[fi_t], src_mag, order, fi_t, p))
             order += 1
 
-        # -- Time neighbours (same channel) --
-        n_next = (n + 1) % N[m]
-        if n_next != 0:  # avoid circular wrap
-            fi_next = flat_idx(m, n_next)
-            if not visited[fi_next]:
-                p = src_phase + a_int[m] * (tgradw[fi] + tgradw[fi_next]) / 2
-                _push(fi_next, p)
-
-        n_prev = (n - 1) % N[m]
-        if n != 0:  # avoid circular wrap
-            fi_prev = flat_idx(m, n_prev)
-            if not visited[fi_prev]:
-                p = src_phase - a_int[m] * (tgradw[fi] + tgradw[fi_prev]) / 2
-                _push(fi_prev, p)
+        # -- Time neighbours (same channel; no circular wrap) --
+        if n + 1 < N[m]:
+            fi_next = fi + 1
+            if not visited[fi_next] and not blocked[fi_next]:
+                _push(fi_next, src_phase + a_int[m] * (tgradw[fi] + tgradw[fi_next]) / 2)
+        if n > 0:
+            fi_prev = fi - 1
+            if not visited[fi_prev] and not blocked[fi_prev]:
+                _push(fi_prev, src_phase - a_int[m] * (tgradw[fi] + tgradw[fi_prev]) / 2)
 
         # -- Frequency neighbours (across channels) --
         t_w = n * a_int[m]
 
         if m + 1 < M:
             n_fn = int(round(n * a_int[m] / a_int[m + 1])) % N[m + 1]
-            fi_fn = flat_idx(m + 1, n_fn)
-            if not visited[fi_fn]:
-                t_fn = n_fn * a_int[m + 1]
-                dt = t_fn - t_w
+            fi_fn = int(offsets[m + 1]) + n_fn
+            if not visited[fi_fn] and not blocked[fi_fn]:
+                dt = n_fn * a_int[m + 1] - t_w
                 df = fc_norm[m + 1] - fc_norm[m]
                 if df < 0:
                     df += 2.0
-                p = (
+                _push(
+                    fi_fn,
                     src_phase
                     + dt * (tgradw[fi] + tgradw[fi_fn]) / 2
-                    + df * (fgradw[fi] + fgradw[fi_fn]) / 2
+                    + df * (fgradw[fi] + fgradw[fi_fn]) / 2,
                 )
-                _push(fi_fn, p)
 
         if m > 0:
             n_fp = int(round(n * a_int[m] / a_int[m - 1])) % N[m - 1]
-            fi_fp = flat_idx(m - 1, n_fp)
-            if not visited[fi_fp]:
-                t_fp = n_fp * a_int[m - 1]
-                dt = t_fp - t_w
+            fi_fp = int(offsets[m - 1]) + n_fp
+            if not visited[fi_fp] and not blocked[fi_fp]:
+                dt = n_fp * a_int[m - 1] - t_w
                 df = fc_norm[m - 1] - fc_norm[m]
                 if df > 0:
                     df -= 2.0
-                p = (
+                _push(
+                    fi_fp,
                     src_phase
                     + dt * (tgradw[fi] + tgradw[fi_fp]) / 2
-                    + df * (fgradw[fi] + fgradw[fi_fp]) / 2
+                    + df * (fgradw[fi] + fgradw[fi_fp]) / 2,
                 )
-                _push(fi_fp, p)
 
-    # --- Seed: highest-magnitude coefficient ---
-    seed = int(np.argmax(abss))
-    phase[seed] = 0.0
-    visited[seed] = True
-    m_seed = int(np.searchsorted(offsets, seed + 1) - 1)
-    n_seed = seed - offsets[m_seed]
+    # A continued pass starts from the border of what is known.
+    if known is not None:
+        for fi in np.flatnonzero(known):
+            _push_neighbours(int(fi))
 
-    # Max-heap (negate magnitude for Python's min-heap)
-    heap: list = []
-    _push_neighbours(m_seed, n_seed, seed, heap)
-
-    # --- Main loop: pop highest-magnitude unvisited, propagate ---
-    while heap:
-        _neg_mag, _neg_src_mag, _order, fi, p = heapq.heappop(heap)
-        if visited[fi]:
-            continue
-        phase[fi] = p
-        visited[fi] = True
-
-        m = int(np.searchsorted(offsets, fi + 1) - 1)
-        n = fi - offsets[m]
-        _push_neighbours(m, n, fi, heap)
+    # Seeds in descending magnitude; ties go to the lower index, as
+    # ``np.argmax`` and LTFAT's ``findmaxinarraywrtmask`` do.
+    seeds = np.argsort(-abss, kind="stable")
+    ptr = 0
+    while True:
+        # --- Main loop: pop the loudest open coefficient, propagate ---
+        while heap:
+            _neg_mag, _neg_src_mag, _order, fi, p = heapq.heappop(heap)
+            if visited[fi]:
+                continue
+            phase[fi] = p
+            visited[fi] = True
+            _push_neighbours(fi)
+        # --- Next island: the loudest coefficient not reached, phase 0 ---
+        while ptr < Nsum and (visited[seeds[ptr]] or blocked[seeds[ptr]]):
+            ptr += 1
+        if ptr >= Nsum:
+            break
+        seed = int(seeds[ptr])
+        phase[seed] = 0.0
+        visited[seed] = True
+        _push_neighbours(seed)
 
     return phase
 
 
 # Keep the old name as an alias for backward compatibility
 fixed_order_pghi = heap_pghi
+
+
+def _real_hops(a, M: int) -> np.ndarray:
+    """Hop sizes as numbers of samples, from (M,) or (M, 2) numerator/denominator."""
+    arr = np.atleast_1d(np.asarray(a, dtype=float))
+    if arr.ndim == 2:
+        if arr.shape[1] == 2:
+            return arr[:, 0] / arr[:, 1]
+        return arr[:, 0]
+    if arr.size == 1 and M > 1:
+        return np.full(M, float(arr[0]))
+    return arr.ravel()
+
+
+def _channel_scaling(scaling, a_real: np.ndarray, M: int) -> np.ndarray:
+    """LTFAT's ``naturalscaling`` / ``peakscaling`` / ``custscaling``."""
+    if isinstance(scaling, str):
+        if scaling == "natural":
+            return 1.0 / np.sqrt(np.asarray(a_real, dtype=float))
+        if scaling == "peak":
+            return np.ones(M)
+        raise ValueError(
+            f"filterbankconstphase: scaling must be 'natural', 'peak' or an array "
+            f"of {M} weights, got {scaling!r}."
+        )
+    scal = np.asarray(scaling, dtype=float).ravel()
+    if scal.size != M or not np.all(np.isfinite(scal)) or np.any(scal <= 0):
+        raise ValueError(
+            f"filterbankconstphase: a custom scaling needs {M} positive finite "
+            f"weights, got {scal.size}."
+        )
+    return scal
+
+
+def _do_tfrdiff(phasemagrel: str) -> bool:
+    if phasemagrel == "gabor":
+        return True
+    if phasemagrel == "wavelet":
+        return False
+    raise ValueError(
+        f"filterbankconstphase: phasemagrel must be 'gabor' or 'wavelet', got {phasemagrel!r}."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -313,6 +388,10 @@ def filterbankconstphase(
     sqtfr: np.ndarray | None = None,
     fs: float | None = None,
     rng: np.random.Generator | int | None = None,
+    *,
+    scaling: str | np.ndarray = "natural",
+    phasemagrel: str = "gabor",
+    gderivweight: float = 0.5,
 ) -> tuple:
     """Reconstruct phase for a filterbank using fixed-order PGHI.
 
@@ -337,7 +416,17 @@ def filterbankconstphase(
             Hop sizes (signal path) or centre frequencies (magnitude path).
     L     : DFT length (signal path only)
     fc    : (M,) centre frequencies in Hz (optional when f is signal).
-    tol   : relative magnitude threshold
+    tol   : relative magnitude threshold, or a descending sequence of them.
+            Coefficients at or below ``tol * max`` are not integrated and get
+            a random phase.  With a sequence, the first pass integrates what
+            lies above ``tol[0]``, each further pass continues from the phase
+            already found down to the next threshold (LTFAT's multi-pass,
+            whose default is ``[1e-1, 1e-10]``).  The default here is a single
+            ``1e-6``: on 50 signal-bank pairs (ten signals; audfilters at 1
+            and 0.5 ERB, cqtfilters, greenwoodfilters, waveletfilters) LTFAT's
+            two passes lost spectral convergence against one on 20, by up to
+            7.3 dB, and gained on 9, by up to 2.9 dB (``tests/regressions/
+            test_ltfat_constphase_options.py`` records the measurement).
     tgrad : precomputed instantaneous frequencies (optional).  Same convention
             as ``filterbankphasegrad``: absolute normalised instantaneous
             frequency in [0, 2] with 2 == fs, *not* a deviation from ``fc``.
@@ -502,7 +591,7 @@ def filterbankconstphase(
             estimator may well close some of this.
 
     fs    : sampling rate in Hz.  On the signal path it is read from the
-            filters.  On the magnitude path, supplying it is what makes ``fc``
+            filters when not given (they must agree).  On the magnitude path, supplying it is what makes ``fc``
             unambiguous: without it, an ``fc`` that looks like Hz is normalised
             by assuming the top channel sits at Nyquist, which is exact for
             every single-sided designer here but wrong by about a factor of two
@@ -512,6 +601,35 @@ def filterbankconstphase(
             the default draws from a fresh local generator, which varies
             between calls but — unlike the global ``np.random`` this used to
             use — leaves the caller's random stream alone.
+    scaling : ``'natural'`` (default), ``'peak'`` or an (M,) array.  Relative
+            weight of the channels' magnitudes in the magnitude-only gradient
+            estimate, which differences log-magnitudes across channels.
+            ``'natural'`` multiplies channel m by ``1/sqrt(a_m)``, which for
+            energy-normalised filters (every cool-frames designer's default)
+            gives every channel the same peak response; ``'peak'`` assumes the
+            filters were already normalised to equal peaks and leaves the
+            magnitudes as they are.  LTFAT's ``'naturalscaling'`` /
+            ``'peakscaling'`` / ``'custscaling'``, same default.  LTFAT also
+            orders its heap by the scaled magnitudes; here the heap and
+            ``tol`` use the magnitudes as given, which measured better (see
+            the comment at the integration).  The output magnitudes are
+            always the ones given.  Validated on the signal path, where it
+            has no other effect.
+    phasemagrel : ``'gabor'`` (default) or ``'wavelet'``.  The phase-magnitude
+            relation of the magnitude-only estimate: ``'gabor'`` includes the
+            term in the derivative of ``sqrt(tfr)`` across channels,
+            ``'wavelet'`` leaves it out.  LTFAT's flags, same default.
+    gderivweight : weight of that term (LTFAT's ``gderivweight``, 1/2).
+
+    .. versionchanged:: 0.1.1
+       ``scaling``, ``phasemagrel`` and ``gderivweight`` are new, with LTFAT's
+       defaults.  The magnitude path used to hard-code the equivalent of
+       ``scaling='peak', phasemagrel='wavelet'``; LTFAT's defaults measured
+       better on 28 of the 50 signal-bank pairs above and worse on 9, by at
+       most 0.28 dB; on waveletfilters by 2.0 dB on average and up to 4.1 dB.
+       Pass ``scaling='peak', phasemagrel='wavelet'`` for the old behaviour.  Hops are now used as the rational numbers they are:
+       fractional banks (``sampling='fractional'``) had every hop truncated
+       to its numerator, e.g. 16000 for a hop of 16000/55.
 
     Returns
     -------
@@ -564,11 +682,11 @@ def filterbankconstphase(
         M = len(abss_list)
         N = [len(np.asarray(ci).ravel()) for ci in abss_list]
 
-        # Convert a_int_param to proper format
-        if a_int_param.ndim == 1:
-            a_int = [int(ai) for ai in a_int_param]
-        else:
-            a_int = [int(a_int_param[m, 0]) for m in range(M)]
+        # Hops as numbers of samples.  A fractional bank passes (M, 2) rows of
+        # numerator and denominator; taking the numerator alone made every
+        # position and every time step in the estimator and the heap wrong by
+        # the denominator (a hop of 16000/55 became 16000).
+        a_int = [float(v) for v in _real_hops(a_int_param, M)]
 
         # Build fc_norm from fc_param (needed before gradient computation).
         #
@@ -630,21 +748,26 @@ def filterbankconstphase(
             )
 
             N_arr = np.array(N, dtype=int)
-            a_arr_int = np.array(a_int, dtype=int)
-            NEIGH, posInfo = comp_filterbankneighbors(a_arr_int, M, N_arr, do_real=True)
-            abss_flat_tmp = np.concatenate([np.asarray(s, dtype=float).ravel() for s in abss_list])
+            a_arr = np.array(a_int, dtype=float)
+            NEIGH, posInfo = comp_filterbankneighbors(a_arr, M, N_arr, do_real=True)
+            scal = _channel_scaling(scaling, a_arr, M)
+            abss_flat_tmp = np.concatenate(
+                [np.asarray(s, dtype=float).ravel() * scal[m] for m, s in enumerate(abss_list)]
+            )
             sqtfr_arr = np.asarray(sqtfr, dtype=float).ravel()
             if sqtfr_arr.size == 1:
                 sqtfr_arr = np.full(M, float(sqtfr_arr[0]))
             tgrad_flat, fgrad_flat, _logs = comp_filterbankphasegradfrommag(
                 abss_flat_tmp,
                 N_arr,
-                a_arr_int,
+                a_arr,
                 M,
                 sqtfr_arr,
                 fc_norm,
                 NEIGH,
                 posInfo,
+                gderivweight=gderivweight,
+                do_tfrdiff=_do_tfrdiff(phasemagrel),
             )
             # Re-split into per-channel arrays matching abss_list shapes
             tgrad = []
@@ -687,7 +810,7 @@ def filterbankconstphase(
         f = np.asarray(f)
         M = len(g)
         a_norm = normalise_a(a, M)
-        a_int = [int(a_norm[m, 0]) for m in range(M)]
+        a_int = [float(v) for v in _real_hops(a_norm, M)]
 
         if L is None:
             L = filterbanklength(len(f), a_norm)
@@ -705,9 +828,32 @@ def filterbankconstphase(
 
         # Normalised centre frequencies: fc_norm in [0, 2] where 2 = fs
         if fc is not None:
-            # fc in Hz — extract fs from filter dict
-            fs = float(g[0].get("fs", L))
-            fc_norm = np.asarray(fc, dtype=float) / fs * 2.0
+            # fc in Hz.  An explicit ``fs`` wins; otherwise the filters' own,
+            # which must agree.  Reading ``g[0]`` alone took whatever the first
+            # filter carried -- waveletfilters' DC complement carried the
+            # normalised 2.0 -- and scaled every centre frequency by it.
+            if fs is None:
+                _fss = {
+                    float(gm["fs"])
+                    for gm in g
+                    if isinstance(gm, dict) and gm.get("fs") is not None
+                }
+                if len(_fss) > 1:
+                    raise ValueError(
+                        "filterbankconstphase: the filters disagree about the "
+                        f"sampling rate ({sorted(_fss)}); pass fs=<Hz>."
+                    )
+                if _fss:
+                    fs = _fss.pop()
+                else:
+                    warnings.warn(
+                        "filterbankconstphase: fc was given but neither fs nor "
+                        "the filters say what the sampling rate is, so fc is "
+                        f"read as DFT bins of L = {L}. Pass fs=<Hz>.",
+                        stacklevel=2,
+                    )
+                    fs = float(L)
+            fc_norm = np.asarray(fc, dtype=float) / float(fs) * 2.0
         else:
             # Estimate from filter foff: centre bin / L * 2
             fc_norm = np.zeros(M)
@@ -740,17 +886,51 @@ def filterbankconstphase(
         N = [len(np.asarray(ci).ravel()) for ci in c]
 
     # Common phase integration (both paths)
-    abss_flat = np.concatenate([np.asarray(s).ravel() for s in abss_list])
+    #
+    # The heap orders coefficients, and ``tol`` thresholds them, on the
+    # magnitudes as given.  LTFAT orders its heap by the *scaled* magnitudes
+    # too.  Measured on the 50 signal-bank pairs of the ``tol`` note, that
+    # order was better on 13 and worse on 28 with exact gradients (the signal
+    # path; by up to 3.6 and 6.8 dB), and better on 13, worse on 19 with
+    # estimated ones (0.06 dB on average, up to 4.9 dB either way on
+    # waveletfilters and audfilters), so ``scaling`` acts on the gradient
+    # estimate only, where it helps.
+    _channel_scaling(scaling, np.asarray(a_int, dtype=float), M)  # validate
+    abss_flat = np.concatenate([np.asarray(s, dtype=float).ravel() for s in abss_list])
     tgrad_flat = np.concatenate([np.asarray(tg).ravel() for tg in tgrad])
     fgrad_flat = np.concatenate([np.asarray(fg).ravel() for fg in fgrad])
 
-    phase_flat = fixed_order_pghi(abss_flat, tgrad_flat, fgrad_flat, N, a_int, fc_norm, tol=tol)
+    tols = np.atleast_1d(np.asarray(tol, dtype=float)).ravel()
+    if tols.size == 0 or np.any(tols < 0) or np.any(np.diff(tols) > 0):
+        raise ValueError(
+            "filterbankconstphase: tol must be a non-negative number or a "
+            f"sequence of them in descending order, got {tol!r}."
+        )
+    sMax = float(np.max(abss_flat)) if abss_flat.size > 0 else 1.0
+    phase_flat = fixed_order_pghi(
+        abss_flat, tgrad_flat, fgrad_flat, N, a_int, fc_norm, tol=float(tols[0])
+    )
+    integrated = abss_flat > sMax * tols[0]
+    for t in tols[1:]:
+        phase_flat = fixed_order_pghi(
+            abss_flat,
+            tgrad_flat,
+            fgrad_flat,
+            N,
+            a_int,
+            fc_norm,
+            tol=float(t),
+            known=integrated,
+            known_phase=phase_flat,
+        )
+        integrated = abss_flat > sMax * t
 
     # Assign random phases to below-threshold coefficients.
     #
     # Randomising here is correct and deliberate: the phase of a coefficient at
     # the noise floor carries no information, and integrating through it would
-    # propagate that noise into its neighbours.  What was wrong is *which*
+    # propagate that noise into its neighbours (which the heap no longer does).
+    # What was wrong is *which*
     # generator supplied it.  ``np.random.uniform`` draws from NumPy's global
     # state, which made this function (a) irreproducible — four identical calls
     # returned four different answers — and (b) a source of action at a
@@ -760,9 +940,7 @@ def filterbankconstphase(
     # A local Generator fixes both.  The default still varies between calls, so
     # nobody starts depending on a particular arbitrary phase, but it no longer
     # touches global state; pass ``rng=<int or Generator>`` for reproducibility.
-    sMax = float(np.max(abss_flat)) if abss_flat.size > 0 else 1.0
-    absthr = sMax * tol
-    low_idx = np.where(abss_flat <= absthr)[0]
+    low_idx = np.flatnonzero(~integrated)
     generator = rng if isinstance(rng, np.random.Generator) else np.random.default_rng(rng)
     phase_flat[low_idx] = generator.uniform(0, 2 * np.pi, size=len(low_idx))
 
@@ -779,10 +957,10 @@ def filterbankconstphase(
     for m in range(M):
         nm = N[m]
         phi = phase_flat[offset : offset + nm]
-        a_m = abss_list[m].ravel()
+        a_m = np.asarray(abss_list[m]).ravel()
         shape = np.asarray(c[m]).shape
         c_new.append((a_m * np.exp(1j * phi)).reshape(shape))
-        usedmask.append((a_m > absthr).reshape(shape))
+        usedmask.append(integrated[offset : offset + nm].reshape(shape))
         offset += nm
 
     return c_new, usedmask
