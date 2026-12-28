@@ -8,6 +8,11 @@ updates:
     labels:
       - "dependencies"
       - "ci"
+    # One pull request for all actions. Ungrouped, five open ones reach
+    # Dependabot's default limit and the remaining updates are never proposed.
+    groups:
+      actions:
+        patterns: ["*"]
 
   # Keep Python dependencies up to date
   - package-ecosystem: "pip"

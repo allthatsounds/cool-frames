@@ -49,7 +49,9 @@ torch = ["torch>=2.0"]
 dev = [
     "pytest>=7",
     "pytest-cov",
-    "pytest-benchmark>=4",
+    # 5.3.1 is the first release that runs under pytest 9.2: earlier ones read
+    # Node._nodeid, which pytest 9.2 removed (AttributeError at fixture setup).
+    "pytest-benchmark>=5.3.1",
     "hypothesis>=6.80",
     "matplotlib",
     "build",
@@ -90,6 +92,20 @@ testpaths = ["tests", "benchmarks"]
 pythonpath = ["."]
 python_classes = ["Test*", "Prop*", "Bench*"]
 python_functions = ["test_*"]
+# pytest-benchmark reads its settings from the command line only (a
+# [tool.pytest.ini_options.benchmark] table is ignored, and pytest warns
+# "Unknown config option: benchmark"), so they are passed here:
+#   --benchmark-storage     saved runs live in benchmarks/.benchmarks (git-ignored)
+#   --benchmark-min-rounds  at least 3 rounds so warmup noise doesn't dominate
+#                           short functions
+#   --benchmark-disable-gc  no gc between rounds (more stable; matches how
+#                           library code is called)
+# tests/pytest.ini, which `pytest tests/...` uses, is unaffected.
+addopts = [
+    "--benchmark-storage=benchmarks/.benchmarks",
+    "--benchmark-min-rounds=3",
+    "--benchmark-disable-gc",
+]
 markers = [
     "requires_impl: mark test as requiring the cool-frames package",
     "requires_ref:  mark test as requiring reference .mat files",
@@ -200,14 +216,3 @@ python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true
-
-# ---------------------------------------------------------------------------
-# pytest-benchmark
-# ---------------------------------------------------------------------------
-[tool.pytest.ini_options.benchmark]
-# Baselines stored here so they can be committed and compared across branches
-storage = "benchmarks/.benchmarks"
-# Minimum 3 rounds so warmup noise doesn't dominate short functions
-min_rounds = 3
-# Disable gc between rounds (more stable; matches how library code is called)
-disable_gc = true

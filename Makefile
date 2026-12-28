@@ -90,7 +90,7 @@ bench-torch: ## Run benchmarks (Torch)
 
 .PHONY: bench-compare
 bench-compare: ## Compare latest two benchmark runs
-	pytest-benchmark compare --group-by=name
+	pytest-benchmark --storage benchmarks/.benchmarks compare --group-by=name
 
 # ---------------------------------------------------------------------------
 # Documentation
