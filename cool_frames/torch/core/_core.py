@@ -516,7 +516,7 @@ def comp_filterbank_td(
 
             # Keep the whole 'valid' convolution — length L + fLen - 2 — and
             # let the `skip`/`Lreq` slice below pick the samples, exactly as
-            # the NumPy kernel does.  Truncating to L here (the pre-v0.1.1
+            # the NumPy kernel does.  Truncating to L here (the pre-v0.2.0
             # behaviour) discarded the tail, so any filter with a non-zero
             # offset returned too few coefficients: `firfilter('hann', 9)`
             # (offset -5) gave 59 samples at a=1 where NumPy gives 64.
@@ -607,7 +607,7 @@ def comp_ifilterbank_td(
         cm.shape[0]
 
         # Extend coefficients *periodically* before upsampling, matching the
-        # NumPy kernel's ext='per' default.  Zero-padding (the pre-v0.1.1
+        # NumPy kernel's ext='per' default.  Zero-padding (the pre-v0.2.0
         # behaviour) is a different boundary condition and put the two backends
         # 31.5 % apart on identical input.
         cext = torch.cat(

@@ -161,7 +161,7 @@ def filterbankwin(g: list, a, L: int | None = None):
             raise ValueError(
                 f"filterbankwin: L is required for '{kind}' window spec")
         # `real=` distinguishes the complex (two-sided) construction from the
-        # folded real-audio one.  Until v0.1.1 all four branches called the
+        # folded real-audio one.  Until v0.2.0 all four branches called the
         # same function with the default real=True, so 'dual' was a silent
         # synonym for 'realdual' and 'tight' for 'realtight' — the complex
         # variants were unreachable.
@@ -571,7 +571,7 @@ def comp_ifilterbank(c: list[np.ndarray],
 
     # Time-domain synthesis (convert back via IFFT, add).
     #
-    # Two bugs lived here before v0.1.1:
+    # Two bugs lived here before v0.2.0:
     #
     #  * `skip` (the filter's `offset`) was read and then never used.  The
     #    analysis leg `comp_filterbank_td` *does* apply it, so synthesis was

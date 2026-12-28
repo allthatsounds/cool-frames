@@ -217,9 +217,7 @@ def filterbankdual(
     35
     """
     kw = {} if time_support is None else {"time_support": time_support}
-    return _frame_solver(
-        _np_filterbankdual, g, a, L, real=real, device=device, dtype=dtype, **kw
-    )
+    return _frame_solver(_np_filterbankdual, g, a, L, real=real, device=device, dtype=dtype, **kw)
 
 
 def filterbanktight(
@@ -449,7 +447,7 @@ def filterbankiter(
 
     # Frame operator: A x = ifft( synth( ana( ifft(X) ) ) )
     #
-    # The operator acts on the full length-L vector.  Until v0.1.1 this sliced
+    # The operator acts on the full length-L vector.  Until v0.2.0 this sliced
     # `x_vec[:Ls]` and let `filterbank` re-pad, which makes the map a
     # projection rather than F*F: with Ls < L the iteration diverged (relres
     # 399.7 after 60 iterations, against NumPy's 8.5e-11 in 17).  With Ls == L

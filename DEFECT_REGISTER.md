@@ -4,7 +4,7 @@ A systematic audit of the four subsystems outside the phase family turned up
 **~40 reproduced defects**. Everything below was verified numerically before
 being recorded; nothing here is a code-reading guess.
 
-This file tracks what was fixed in v0.1.1 and what is still open, so the
+This file tracks what was fixed in v0.2.0 and what is still open, so the
 remainder does not have to be rediscovered.
 
 Every defect the audit recorded is now fixed, as are the backend API
@@ -20,7 +20,7 @@ not yet fixed.
 
 ---
 
-## Fixed in v0.1.1
+## Fixed in v0.2.0
 
 ### Silently wrong results
 
@@ -89,7 +89,7 @@ Everything the first pass recorded as open, except where noted.
 
 ## Closed after the first pass — the three judgement calls
 
-These were recorded as open (or worked around) in the first v0.1.1 pass and
+These were recorded as open (or worked around) in the first v0.2.0 pass and
 have since been closed properly. They are kept here because the *reasoning*
 matters more than the diffs.
 
@@ -532,7 +532,7 @@ job already reaches those lines.
 `rtisila`, `gsrtisila`, `lertisila`, `legla`, `decolbfgs` and `spsi` — six
 routines, twelve implementations across the two backends — sat at 7-11 %
 coverage, meaning the module docstring and the imports ran and the algorithms
-did not. All twelve shipped in v0.1.0 and v0.1.1 without a single call from the
+did not. All twelve shipped in v0.1.0 without a single call from the
 suite. `filterbankconstphase` was in exactly that position when the audit found
 its gradient estimator returning frequency deviations to an integrator that
 consumes absolute frequencies, so this was not a hypothetical risk.

@@ -128,7 +128,7 @@ def reassigned_spectrogram(
 
     # Compute phase gradients.
     #
-    # Until v0.1.1 this called `filterbankphasegrad(c, a, fc)` — coefficients
+    # Until v0.2.0 this called `filterbankphasegrad(c, a, fc)` — coefficients
     # as the signal, hop sizes as the filters, centre frequencies as the hops —
     # and unpacked the 4-tuple return into two names.  It could never succeed,
     # and a bare `except Exception` turned the failure into zeros, so both

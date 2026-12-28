@@ -133,7 +133,7 @@ def heap_pghi(
     integrated and never integrated *through*: their phase is left at 0 for
     the caller to fill in.  When the heap runs dry, the loudest coefficient
     not yet reached is the seed of the next island, with phase 0 -- LTFAT's
-    ``comp_filterbankheapint`` rule.  (Until 0.1.1 ``tol`` was accepted and
+    ``comp_filterbankheapint`` rule.  (Until 0.2.0 ``tol`` was accepted and
     ignored here: the heap integrated through the noise floor, so an island
     separated from the seed by quiet coefficients was entered at its quietest
     edge along a path through noise instead of being seeded at its peak.)
@@ -621,7 +621,7 @@ def filterbankconstphase(
             ``'wavelet'`` leaves it out.  LTFAT's flags, same default.
     gderivweight : weight of that term (LTFAT's ``gderivweight``, 1/2).
 
-    .. versionchanged:: 0.1.1
+    .. versionchanged:: 0.2.0
        ``scaling``, ``phasemagrel`` and ``gderivweight`` are new, with LTFAT's
        defaults.  The magnitude path used to hard-code the equivalent of
        ``scaling='peak', phasemagrel='wavelet'``; LTFAT's defaults measured
@@ -638,7 +638,7 @@ def filterbankconstphase(
                rather than drawn at random because the coefficient sat below
                ``tol`` of the peak magnitude
 
-    .. versionchanged:: 0.1.1
+    .. versionchanged:: 0.2.0
        Returns a 2-tuple.  It previously returned the coefficient list alone,
        while the torch backend already returned ``(c, usedmask)`` and this
        function's own annotation already said ``-> tuple`` (silenced with a

@@ -21,7 +21,7 @@ and nothing compared them.
 Measured consequence, for a 256-tap window:
 
 ===========  ==========  ======================  =============
-window       table ``Cg``  numeric ``Cg`` (v0.1.1)  factor
+window       table ``Cg``  numeric ``Cg`` (v0.2.0)  factor
 ===========  ==========  ======================  =============
 hann            0.25645                  2.19460          8.6x
 hamming         0.29794                  2.26669          7.6x
@@ -127,7 +127,7 @@ def test_gamma_is_independent_of_sample_ordering(name):
 def test_the_two_copies_of_winwidthatheight_agree():
     """``_findgamma`` and ``_gabfilters`` each carry a private copy. Hold them together.
 
-    The v0.1.1 audit fixed the ``_gabfilters`` one and left this one, which is
+    The v0.2.0 audit fixed the ``_gabfilters`` one and left this one, which is
     how the 8.6x error survived the release.  Duplicated private helpers are
     fine; duplicated private helpers that nobody compares are how a fix lands in
     one of two places.  If the copies are ever unified, this test becomes

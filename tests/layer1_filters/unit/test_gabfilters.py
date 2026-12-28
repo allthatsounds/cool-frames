@@ -90,7 +90,7 @@ class TestFilterDescriptors:
 
         See the matching property test for why: the DC and Nyquist channels
         have no conjugate partner, so the real-mode fold would double-count
-        them without the edge scaling that v0.1.1 added.
+        them without the edge scaling that v0.2.0 added.
         """
         gout, *_ = gabfilters(16000, _LS, window='hann', a=_A, M=_M)
 

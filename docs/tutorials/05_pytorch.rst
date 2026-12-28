@@ -13,7 +13,7 @@ seamlessly with PyTorch's automatic differentiation engine.
 
    Install the PyTorch extra::
 
-       pip install "cool-frames[torch]"
+       pip install "cool-frames[torch] @ git+https://github.com/allthatsounds/cool-frames.git@v0.2.0"
 
    Filter *design* still uses the NumPy backend (a setup-time
    computation).  Only analysis and synthesis are differentiable.

@@ -1,7 +1,7 @@
 """
 test_audit_v0_1_1_judgement.py
 ==============================
-Regression tests for the three items the v0.1.1 audit left as judgement calls
+Regression tests for the three items the v0.2.0 audit left as judgement calls
 rather than closing outright, and which were subsequently closed properly:
 
 1. **PGHI from magnitude.**  ``filterbankconstphase``'s magnitude path measured
@@ -146,7 +146,7 @@ def test_pghi_from_magnitude_beats_zero_phase(erb, name):
         f"({baseline:.4f}) on {name!r} — the estimated phase gradients carry "
         f"no information."
     )
-    # A real margin, not a coin flip.  Measured at v0.1.1: chirp 16x,
+    # A real margin, not a coin flip.  Measured at v0.2.0: chirp 16x,
     # two_sines 2.3x.  The 1.5x floor leaves room for fixture drift while
     # still failing hard if the centre-frequency term goes missing again.
     assert baseline / got > 1.5, (
@@ -244,7 +244,7 @@ def test_constphase_infers_fs_from_hz_fc_but_says_so(erb):
 
     So the inference earns its place and this test pins two things about it:
     that it reproduces the explicit-``fs`` answer *exactly* on a bank where the
-    assumption holds, and that it is not silent.  An earlier v0.1.1 build
+    assumption holds, and that it is not silent.  An earlier v0.2.0 build
     raised here instead, which broke every existing caller to buy nothing on
     the common path.
     """
@@ -460,7 +460,7 @@ def test_reconstruct_pghi_is_no_longer_unavailable(erb):
     """The NotImplementedError placeholder must be gone, not merely unreachable.
 
     Pinned separately from the quality checks above because it is a distinct
-    regression: an earlier v0.1.1 build raised here deliberately, and a revert
+    regression: an earlier v0.2.0 build raised here deliberately, and a revert
     of the gradient fix that also restored the raise would leave the quality
     tests erroring rather than failing, which reads very differently in CI.
     """

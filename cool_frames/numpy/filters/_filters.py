@@ -1010,7 +1010,7 @@ def biquadfilter(fc, bw, *args,
         else:
             theta_ii = math.pi * abs(fc_ii)
             # `phi = logit(theta/pi)` diverges at the endpoints (DC and
-            # Nyquist).  Until v0.1.1 those fell back to phi = 0.0, which is
+            # Nyquist).  Until v0.2.0 those fell back to phi = 0.0, which is
             # the sigmoid's *midpoint*, not its limit: re-instantiating a DC
             # resonator from its own stored (rho, phi) moved it to fs/4.
             # Clamp into the open interval instead, so the round trip

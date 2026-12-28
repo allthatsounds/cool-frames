@@ -84,7 +84,7 @@ def framemul(
     framemulinv : inverse (PCG)
     MATH_REFERENCE.md §15a
     """
-    # The caller's dtype wins.  Until v0.1.1 every entry point forced float32,
+    # The caller's dtype wins.  Until v0.2.0 every entry point forced float32,
     # so a float64 call matched the NumPy backend only to ~1.8e-07 and
     # `torch.autograd.gradcheck` failed outright.
     f = torch.as_tensor(f)
@@ -182,7 +182,7 @@ def framemulinv(
         Convergence info with keys 'relres' (final relative residual),
         'iter' (number of iterations), 'converged' (bool).
     """
-    # The caller's dtype wins.  Until v0.1.1 every entry point forced float32,
+    # The caller's dtype wins.  Until v0.2.0 every entry point forced float32,
     # so a float64 call matched the NumPy backend only to ~1.8e-07 and
     # `torch.autograd.gradcheck` failed outright.
     f = torch.as_tensor(f)
@@ -289,7 +289,7 @@ def framemulappr(
     windows, which this backend already computes with NumPy — and nothing
     downstream differentiates through it.
 
-    .. versionchanged:: 0.1.1
+    .. versionchanged:: 0.2.0
        Was a separate, incorrect implementation.  It built its synthesis
        matrix by *analysing* with ``g_synthesis`` instead of measuring the
        synthesis atoms, only ever performed the diagonal approximation

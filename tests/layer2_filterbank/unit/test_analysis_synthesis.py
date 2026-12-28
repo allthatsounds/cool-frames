@@ -171,7 +171,7 @@ class TestIfilterbankiterImpl:
     def test_convergence(self, needs_impl):
         """The iterative inverse converges, and says so honestly.
 
-        Two things changed in v0.1.1 that this test now depends on:
+        Two things changed in v0.2.0 that this test now depends on:
 
         * ``real=True`` is passed explicitly.  ``audfilters`` builds a
           single-sided (real-audio) frame, and ``ifilterbankiter``'s default is

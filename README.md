@@ -60,14 +60,16 @@ family into one Python package with a differentiable backend.
 ## Installation
 
 ```bash
-pip install cool-frames
+pip install "cool-frames @ git+https://github.com/allthatsounds/cool-frames.git@v0.2.0"
 ```
 
-For the differentiable PyTorch backend:
+With the differentiable PyTorch backend:
 
 ```bash
-pip install "cool-frames[torch]"
+pip install "cool-frames[torch] @ git+https://github.com/allthatsounds/cool-frames.git@v0.2.0"
 ```
+
+Both need git. cool-frames is not on PyPI yet.
 
 The distribution is `cool-frames`; the import name is `cool_frames`:
 
@@ -75,12 +77,6 @@ The distribution is `cool-frames`; the import name is `cool_frames`:
 import cool_frames
 # or, for a shorter local name:
 import cool_frames as cf
-```
-
-Until the first PyPI release, install directly from GitHub:
-
-```bash
-pip install "cool-frames @ git+https://github.com/allthatsounds/cool-frames.git"
 ```
 
 ## Quick start
@@ -159,8 +155,8 @@ the top level, e.g. `cool_frames.filters`) and `cool_frames.torch.*` — except
 If you use cool-frames in your research, please cite it (see
 [`CITATION.cff`](CITATION.cff)):
 
-> C. Hollomey, "cool-frames: Computational Listening Algorithms — A Python Toolbox
-> for Auditory Filterbanks with Frame-Theoretic Foundations," 2026.
+> C. Hollomey, "cool-frames: A Python Toolbox for Invertible Auditory
+> Filterbanks with Frame-Theoretic Foundations," in preparation.
 
 Companion papers on the toolbox, its property-based validation methodology,
 and a frame-theoretic benchmark of time-frequency representations are in

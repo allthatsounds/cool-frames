@@ -70,7 +70,7 @@ def denoise(
 
     # Synthesise with the canonical *dual* of the analysis frame.
     #
-    # Until v0.1.1 this used `filterbanktight(g, a, L)`, which is the tight
+    # Until v0.2.0 this used `filterbanktight(g, a, L)`, which is the tight
     # frame associated with `g` — correct only if the analysis had also been
     # done with it.  Pairing `filterbank(f, g, a)` with a tight synthesis is
     # not a round trip: with thresholding effectively disabled the residual was

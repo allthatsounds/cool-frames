@@ -1,7 +1,7 @@
 """
 test_audit_v0_1_1.py
 ====================
-Regression tests for the defects found by the v0.1.1 subsystem audit.
+Regression tests for the defects found by the v0.2.0 subsystem audit.
 
 Every test here corresponds to a specific bug that shipped in v0.1.0 and
 silently produced a wrong answer.  Each asserts the *corrected* behaviour and

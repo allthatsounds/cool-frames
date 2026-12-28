@@ -19,7 +19,7 @@ second backend:
     3. **Dtype fidelity.** A float32 input gives a float32/complex64 result,
        computed in single precision — not upcast to double and cast back.
 
-The regression section at the bottom covers the v0.1.1 torch fixes: ``legla``
+The regression section at the bottom covers the v0.2.0 torch fixes: ``legla``
 reported ``|Re(c)|`` as its residual, ``decolbfgs`` could not be placed in an
 autograd graph at all, and the whole backend upcast float32 to float64.
 
@@ -254,7 +254,7 @@ def test_gradient_is_not_constant_in_the_input(fbp):
 
 
 # ---------------------------------------------------------------------------
-# 4. Regressions for the v0.1.1 torch fixes
+# 4. Regressions for the v0.2.0 torch fixes
 # ---------------------------------------------------------------------------
 
 

@@ -105,7 +105,7 @@ def _negative_frequency_ratio(g_ready: list, L: int) -> float:
     """Energy on the negative-frequency half, relative to the positive half.
 
     Used to detect an analysis/synthesis convention mismatch.  Measured on the
-    *filters*, not on the reconstructed spectrum: until v0.1.1 the check used
+    *filters*, not on the reconstructed spectrum: until v0.2.0 the check used
     the latter, where a single-sided ERB bank scores 0.383 and two-sided banks
     0.28-1.0 — overlapping ranges, so the flagship ``audfilters`` bank slipped
     past the 0.3 threshold and reconstructed with 46 % error in silence.
@@ -456,7 +456,7 @@ def ifilterbankiter(
     # Diagonal (Jacobi) preconditioner.
     #
     # `filterbankresponse` is the frame-operator diagonal indexed by *DFT bin*,
-    # while the CG vectors here live in the *time* domain.  Until v0.1.1 the
+    # while the CG vectors here live in the *time* domain.  Until v0.2.0 the
     # code multiplied the time-domain residual by that frequency-domain
     # diagonal, which is not a preconditioner at all — it is an arbitrary
     # window, and it consistently slowed convergence (9 -> 15 iterations on a
@@ -528,7 +528,7 @@ def ifilterbankiter(
     # normal-equation residual, which can look small while the reconstruction
     # is still off for an ill-conditioned operator).
     #
-    # Measured on the value actually returned.  Until v0.1.1 this was computed
+    # Measured on the value actually returned.  Until v0.2.0 this was computed
     # on the complex CG iterate `x` while `np.real(x)` was returned, so the
     # function could report a converged 3.2e-07 for a signal whose true
     # residual was 0.226.
@@ -642,7 +642,7 @@ def filterbankiter(
     # Diagonal (Jacobi) preconditioner.
     #
     # `filterbankresponse` is the frame-operator diagonal indexed by *DFT bin*,
-    # while the CG vectors here live in the *time* domain.  Until v0.1.1 the
+    # while the CG vectors here live in the *time* domain.  Until v0.2.0 the
     # code multiplied the time-domain residual by that frequency-domain
     # diagonal, which is not a preconditioner at all — it is an arbitrary
     # window, and it consistently slowed convergence (9 -> 15 iterations on a

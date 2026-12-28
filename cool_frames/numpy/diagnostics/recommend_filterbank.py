@@ -376,7 +376,7 @@ def recommend_filterbank(
         # is ~0.32 octaves. To have ≥2 bins in that interval:
         # bins_per_oct ≥ 2 / 0.32 ≈ 6.  For n=8: ≥ 2/(1/(8·ln2)) ≈ 11.
         # We pick enough resolution to separate up to the 8th harmonic.
-        # Until v0.1.1 this line read
+        # Until v0.2.0 this line read
         #     max(12, min(96, ceil(8 * log(2) * 2)))
         # which contains no `f0` at all and evaluates to 12 for every input —
         # so detecting an f0 made the resolution *coarser* than the no-f0

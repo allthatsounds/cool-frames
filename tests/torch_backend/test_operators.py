@@ -579,7 +579,7 @@ class TestMultiplierProperties:
         Mh = framemul(h_t, d["g_tight"], d["g_tight"], d["a"], sigma, d["L"])
 
         expected = alpha * Mf + beta * Mh
-        # float32 tolerance.  Until v0.1.1 the backend silently computed in
+        # float32 tolerance.  Until v0.2.0 the backend silently computed in
         # float64 regardless of the input dtype, so this comparison used to get
         # double precision for free; now that float32 input really is computed
         # in float32, an FFT round trip plus a scaled sum accumulates a few

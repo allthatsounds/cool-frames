@@ -233,7 +233,7 @@ def filterbank(
         # `conv1d` refuses mixed real/complex operands, and the filters are held
         # in the complex working dtype.  Promote the signal rather than
         # demoting the filters — a filter may legitimately be complex.  Until
-        # v0.1.1 this raised "expected scalar type Double but found
+        # v0.2.0 this raised "expected scalar type Double but found
         # ComplexDouble" for every real signal, i.e. FIR filters were unusable.
         f_td = f_pad if torch.is_complex(f_pad) else f_pad.to(cdtype)
         c_td = comp_filterbank_td(f_td, g_td_list, a_td, offset_list)
@@ -378,7 +378,7 @@ def ifilterbank(
     # Time-domain (FIR) synthesis path.
     #
     # Its contribution is accumulated and added to the frequency-domain result
-    # at the end.  Before v0.1.1 this branch *returned immediately*, so a mixed
+    # at the end.  Before v0.2.0 this branch *returned immediately*, so a mixed
     # bank silently discarded every band-limited and full-length channel — and
     # skipped the real-mode fold as well.  Zeroing the band-limited
     # coefficients of such a bank left the output unchanged, at 125 % error

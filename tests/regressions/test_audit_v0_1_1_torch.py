@@ -1,7 +1,7 @@
 """
 test_audit_v0_1_1_torch.py
 ==========================
-Regression tests for the PyTorch half of the v0.1.1 subsystem audit.
+Regression tests for the PyTorch half of the v0.2.0 subsystem audit.
 
 Separate from ``test_audit_v0_1_1.py`` because this module skips wholesale when
 torch is absent, and the NumPy job in CI runs without it.  See that file's

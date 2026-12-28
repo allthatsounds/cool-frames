@@ -30,7 +30,7 @@ breaking changes, but we will always provide a deprecation period first.
 
 ## Currently deprecated APIs
 
-There are no deprecated APIs in 0.1.0. The top-level convenience paths
+There are no deprecated APIs in 0.2.0. The top-level convenience paths
 (`cool_frames.filters`, `cool_frames.filterbanks`, `cool_frames.phase`, ...) are stable re-exports
 of the NumPy backend (`cool_frames.numpy.*`); both spellings are supported.
 

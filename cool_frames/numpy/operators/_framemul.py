@@ -88,7 +88,7 @@ def framemul(f: np.ndarray,
     result : ndarray, shape (L,)
         ``M_sigma f`` — real when ``real=True``, complex when ``real=False``.
 
-        .. versionchanged:: 0.1.1
+        .. versionchanged:: 0.2.0
            ``real=False`` now returns the complex result.  The real part used
            to be taken unconditionally, which discarded half of a genuine
            two-sided reconstruction and made the operator only R-linear.  That
@@ -495,7 +495,7 @@ def framemuleigs(g_analysis: list[dict],
     # A frame multiplier is self-adjoint only when the analysis and synthesis
     # frames coincide *and* the symbol is real.  Both code paths below assume
     # it: the direct one symmetrised `mat` outright, the iterative one used
-    # `eigsh`.  Until v0.1.1 neither checked, so an asymmetric multiplier
+    # `eigsh`.  Until v0.2.0 neither checked, so an asymmetric multiplier
     # silently returned the eigenvalues of `(M + M^T)/2` — 10 % off the leading
     # eigenvalue on a complex symbol, with a genuinely complex eigenvalue
     # reported as a real number of the wrong sign.

@@ -39,7 +39,7 @@ def filterbankfreqz(
         argument has never been read.  It is kept — and now explicitly
         optional — because the whole filterbank API takes ``(g, a, L)`` and
         removing it would break every call site.  Documenting it as a live
-        parameter, as this did until v0.1.1, invited callers to believe passing
+        parameter, as this did until v0.2.0, invited callers to believe passing
         a different ``a`` would change the result; it does not.
     L : DFT length
 
@@ -1226,7 +1226,7 @@ def painlessfilterbank(
             # Time-domain (FIR) channel: `prepare_filters` leaves it as
             # {'h', 'offset'} with no 'H'.
             #
-            # Until v0.1.1 this branch emitted the *zero filter*, so
+            # Until v0.2.0 this branch emitted the *zero filter*, so
             # `filterbankdual`/`filterbanktight` returned an all-zero bank for
             # any FIR filterbank and `ifilterbank` reconstructed exactly 0.0 —
             # silently, while the same bank still reported valid frame bounds.

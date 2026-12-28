@@ -1,6 +1,29 @@
 Changelog
 =========
 
+0.2.0 (2026-12)
+---------------
+
+Correctness release. Update if you use phase reconstruction, reassignment,
+wavelet, Gabor or warped banks: several of these gave wrong numbers in 0.1.0,
+some of them silently.
+
+**Breaking**
+
+- ``filterbankconstphase`` returns ``(c, usedmask)``.
+- ``spsi`` takes centre frequencies in Hz and ``fs``.
+
+**New**
+
+- ``cool_frames.gabor``: the discrete Gabor transform, with dual and tight
+  windows and frame bounds (NumPy).
+- ``filterbankdual(..., time_support=(back, fwd))``: duals with a limited
+  support in time, for low latency.
+- ``filterbankconstphase`` takes LTFAT's ``scaling``, ``phasemagrel`` and
+  ``gderivweight``.
+
+The full record is in ``CHANGELOG.md`` in the repository.
+
 0.1.0 (2026-08)
 ---------------
 

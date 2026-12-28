@@ -543,7 +543,7 @@ def waveletfilters(
         With ``painless=False`` use :func:`ifilterbankiter` (iterative,
         exact) rather than :func:`filterbankdual` if you need to invert.
 
-        .. versionchanged:: 0.1.1
+        .. versionchanged:: 0.2.0
            The default was ``False``.  It produced a bank whose canonical dual
            lost 75 % of the signal with no warning, which is not a defensible
            default for a designer whose siblings (``audfilters``,
@@ -903,7 +903,7 @@ def waveletfilters(
                     delayvec = np.concatenate([delayvec, np.flipud(delayvec)])
 
         if sampling != "uniform":
-            # `N_new`, not `N_old`.  Until v0.1.1 this re-encoded the *original*
+            # `N_new`, not `N_old`.  Until v0.2.0 this re-encoded the *original*
             # hops in fractional form, so `redtar` had no effect at all on any
             # non-uniform sampling mode: redtar=0.5 and redtar=50 produced
             # bit-identical filters and identical redundancy.

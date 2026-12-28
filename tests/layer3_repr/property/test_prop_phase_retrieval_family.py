@@ -64,7 +64,7 @@ LS = 512
 ITERATIVE_METHODS = ["gla", "fgla", "legla", "flegla", "lertisila", "gsrtisila", "decolbfgs"]
 
 # Every member projects onto the magnitude constraint before returning.  The
-# momentum variants gained their final projection in v0.1.1; before that they
+# momentum variants gained their final projection in v0.2.0; before that they
 # returned the extrapolated point, with |c_out| off by ~16 %.
 PROJECTING_METHODS = ["gla", "fgla", "legla", "flegla", "lertisila", "gsrtisila", "decolbfgs"]
 
@@ -219,7 +219,7 @@ def test_momentum_variants_project_before_returning(method, fb):
     """The momentum variants honour the magnitude constraint like everyone else.
 
     ``fgla``/``flegla`` apply ``c = t_new + alpha*(t_new - t_old)`` after the
-    magnitude projection.  Until v0.1.1 they returned that extrapolated point
+    magnitude projection.  Until v0.2.0 they returned that extrapolated point
     directly, so ``|c_out| != s`` — 16 % relative error at 20 iterations, 120 %
     at 2 — while every other member guaranteed equality.  A caller applying the
     family-wide assumption got a silent gain error.

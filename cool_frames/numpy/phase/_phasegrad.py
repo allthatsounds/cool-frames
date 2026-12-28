@@ -96,7 +96,7 @@ def comp_phasegradfilters(g: list[dict], a, L: int) -> tuple[list[dict], list[di
                 #
                 # These must stay CONTIGUOUS.  Reducing each index mod L and
                 # then centring it about L/2 independently -- which is what
-                # this did until v0.1.1 -- splits any channel whose support
+                # this did until v0.2.0 -- splits any channel whose support
                 # crosses L/2: the lower half keeps indices near +L/2 and the
                 # upper half is thrown to near -L/2.  The frequency-weighted
                 # response then very nearly cancels, and the instantaneous

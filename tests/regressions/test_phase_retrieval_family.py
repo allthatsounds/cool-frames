@@ -6,8 +6,8 @@ The iterative phase-retrieval routines, none of which any test executed.
 Before this file, ``rtisila``, ``gsrtisila``, ``lertisila``, ``legla``,
 ``decolbfgs`` and ``spsi`` were covered at 7–11 % in both backends — that is,
 the module docstring and the import block ran, and the algorithms did not.  All
-twelve implementations (six routines x two backends) shipped in v0.1.0 and
-v0.1.1 without a single call from the suite.  ``filterbankconstphase`` was in
+twelve implementations (six routines x two backends) shipped in v0.1.0
+without a single call from the suite.  ``filterbankconstphase`` was in
 exactly that position when the audit found that its gradient estimator had been
 returning frequency *deviations* to an integrator that consumes absolute
 frequencies, so this is not a hypothetical risk: the untested phase code in
@@ -222,7 +222,7 @@ def test_backends_agree(name):
     checked by the consistency bound above rather than element-wise.
 
     The rest are deterministic alternating projections and must agree to
-    floating-point accumulation.  This is the assertion that the v0.1.1 audit
+    floating-point accumulation.  This is the assertion that the v0.2.0 audit
     needed and did not have: four separate fixes to the same defect were
     applied one backend at a time, and torch ``ifilterbankiter`` went three
     releases reconstructing the flagship bank with 23 % error because nothing
@@ -258,7 +258,7 @@ def test_spsi_is_single_pass_and_uses_centre_frequencies(backend):
     ``(c, phase)`` rather than the four-tuple.  Two things are asserted: the
     returned coefficients carry the target magnitudes, and the phase actually
     depends on the centre frequencies handed in.  The second matters because
-    the torch recipe's ``'spsi'`` branch was, until v0.1.1, a block of
+    the torch recipe's ``'spsi'`` branch was, until v0.2.0, a block of
     ``rand_like`` bitwise identical to its ``'pghi'`` branch — a routine that
     ignores its ``fc`` argument is indistinguishable from that.
     """

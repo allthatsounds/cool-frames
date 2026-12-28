@@ -1,7 +1,7 @@
 """
 test_audit_v0_1_1_open_items.py
 ===============================
-Regression tests for the items the v0.1.1 audit recorded as **open** — verified
+Regression tests for the items the v0.2.0 audit recorded as **open** — verified
 and measured, but not fixed in the first pass — and which have since been
 closed.
 

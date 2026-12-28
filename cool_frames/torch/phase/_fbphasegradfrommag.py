@@ -264,7 +264,7 @@ def comp_filterbankphasegradfrommag(
     L = float(a_np[0] * N_np[0])  # transform length (the NumPy estimator's float)
     fac = gderivweight
 
-    # Vectorised.  Until 0.1.1 this looped over coefficients in Python and
+    # Vectorised.  Until 0.2.0 this looped over coefficients in Python and
     # wrote each result into a tensor in place: one second of an ERB bank took
     # seconds forward and longer backward, 14.6 s per training step against
     # 0.17 s for this form (measured in the W22 paper's package, which carried

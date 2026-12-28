@@ -5,7 +5,7 @@ just below Nyquist and its mirror just above are the same band. So its support
 *crosses* ``L/2`` -- as do the upper tails of the topmost ordinary channels.
 
 ``comp_phasegradfilters`` weights each filter by its signed DFT index. Until
-v0.1.1 it reduced each index mod ``L`` and centred it about ``L/2``
+v0.2.0 it reduced each index mod ``L`` and centred it about ``L/2``
 independently, which splits such a support: the lower half keeps indices near
 ``+L/2``, the upper half is thrown to near ``-L/2``, and the frequency-weighted
 response very nearly cancels. The instantaneous frequency then came out near
@@ -84,7 +84,7 @@ def test_nyquist_complement_reports_near_nyquist_not_near_zero(designer, kw, ton
     )
     assert abs(est) > 0.25 * FS, (
         f"{designer}: Nyquist complement reports {est:.1f} Hz, which is the "
-        f"near-zero signature of the pre-v0.1.1 index split."
+        f"near-zero signature of the pre-v0.2.0 index split."
     )
 
 

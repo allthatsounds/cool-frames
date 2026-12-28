@@ -29,6 +29,9 @@ Backends
 ``cool_frames.torch``  – PyTorch backend (GPU/autodiff).
 """
 
+from importlib.metadata import PackageNotFoundError as _PackageNotFoundError
+from importlib.metadata import version as _version
+
 from . import (
     core,
     diagnostics,
@@ -41,7 +44,11 @@ from . import (
 )
 from . import numpy as _numpy_backend
 
-__version__ = "0.1.0"
+try:  # the version is the git tag (setuptools-scm), read from the installed package
+    __version__ = _version("cool-frames")
+except _PackageNotFoundError:  # imported from a folder that was never installed
+    __version__ = "0+unknown"
+
 __all__ = [
     "core", "diagnostics", "filters", "filterbanks", "gabor",
     "operators", "phase", "sigproc",

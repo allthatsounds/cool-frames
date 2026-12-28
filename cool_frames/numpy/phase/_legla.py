@@ -26,7 +26,7 @@ Supported:
 Setting ``relthr=0`` keeps the entire kernel, which is mathematically identical
 to GLA's full projection — the property the kernel is tested against.
 
-Before v0.1.1 this module ignored ``relthr`` and ``variant`` entirely and ran a
+Before v0.2.0 this module ignored ``relthr`` and ``variant`` entirely and ran a
 full projection, making ``legla`` a bit-identical alias for ``gla``.
 """
 

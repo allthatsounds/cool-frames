@@ -1,4 +1,4 @@
-{% set version = "0.1.0" %}
+{% set version = "0.2.0" %}
 
 package:
   name: cool-frames
@@ -26,7 +26,7 @@ requirements:
 
 test:
   imports:
-    - cool-frames
+    - cool_frames
     - cool_frames.numpy.filters
     - cool_frames.numpy.filterbanks
     - cool_frames.numpy.phase

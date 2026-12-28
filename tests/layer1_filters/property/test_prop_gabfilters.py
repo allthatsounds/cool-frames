@@ -117,7 +117,7 @@ class TestPrototypeSharing:
         when M is even — carry a 1/sqrt(2) factor, because the 2*real(ifft)
         fold in `ifilterbank(real=True)` would otherwise double-count the two
         channels that have no conjugate partner.  Every other designer in the
-        package applies it; `gabfilters` gained it in v0.1.1, which took the
+        package applies it; `gabfilters` gained it in v0.2.0, which took the
         bank from kappa = 1.667 to kappa = 1.0.
 
         So the invariant is that the *interior* channels are bit-identical and

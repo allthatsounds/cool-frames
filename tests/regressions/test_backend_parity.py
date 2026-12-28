@@ -3,7 +3,7 @@ test_backend_parity.py
 ======================
 Tests that hold the two backends to the same answers.
 
-The v0.1.1 audit fixed the same defect four times in four places, because the
+The v0.2.0 audit fixed the same defect four times in four places, because the
 NumPy and torch implementations of the phase family are *separate* code rather
 than one wrapping the other, and nothing compared them.  Each fix went in where
 the failure was noticed and nowhere else:

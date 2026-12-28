@@ -72,7 +72,7 @@ def _coeff_list(c) -> list[np.ndarray]:
 
     A stacked array from ``filterbank(..., stack=True)`` is ``(N, M)`` —
     time down the rows, channels across the columns, the same convention
-    ``plotfilterbank`` uses.  Until v0.1.1 this read it as ``(M, N)`` and took
+    ``plotfilterbank`` uses.  Until v0.2.0 this read it as ``(M, N)`` and took
     the *rows*, so every per-channel statistic was computed over the wrong
     axis: a 23-channel bank was reported as having M = 16, with the peak
     channel, Gini coefficient and entropy all computed across time slices
@@ -267,7 +267,7 @@ def _gini(values: np.ndarray) -> float:
 # 2.  Filterbank / frame-operator analysis
 # ====================================================================
 
-# NOTE (v0.1.1): every `filterbank`/`ifilterbank` call in this module now
+# NOTE (v0.2.0): every `filterbank`/`ifilterbank` call in this module now
 # passes the caller's `L` explicitly.  Omitting it let `filterbanklength`
 # silently round up to the lcm-multiple, so the coefficient counts were
 # computed at one length while the frame section used another: redundancy came

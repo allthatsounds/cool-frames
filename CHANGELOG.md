@@ -1,8 +1,27 @@
 # Changelog
 
-## 0.1.1 (unreleased)
+## 0.2.0 — 2026-12-28
 
-Correctness release. The first half covers the phase-retrieval family; the
+**In short.** Update if you use phase reconstruction, reassignment, wavelet,
+Gabor or warped banks: several of these gave wrong numbers in 0.1.0, some of
+them silently.
+
+Your code has to change where it calls
+
+- `filterbankconstphase`, which returns `(c, usedmask)`,
+- `spsi`, which takes centre frequencies in Hz and `fs`.
+
+Your numbers will change for most phase routines, and for banks from
+`waveletfilters`, `gabfilters`, `warpedfilters`, `audfilters` and
+`greenwoodfilters` in the cases described below. With `M` given, the last two
+now really build M channels. To reproduce an older result, install the commit
+it was made with.
+
+New: `cool_frames.gabor` (the discrete Gabor transform), duals with a limited
+support in time (`filterbankdual(..., time_support=...)`), and LTFAT's options
+for `filterbankconstphase`.
+
+What follows is the full record. Correctness release. The first half covers the phase-retrieval family; the
 second covers a systematic audit of the filter designers, the filterbank core,
 the operators and the PyTorch backend, which turned up ~40 further reproduced
 defects. `DEFECT_REGISTER.md` records all of them, fixed and still-open, with
@@ -350,7 +369,7 @@ like Hz is still normalised by assuming the top channel sits at Nyquist — whic
 is exact for `audfilters`, `cqtfilters` and `gabfilters(real=True)`, and wrong
 by about a factor of two for a two-sided bank — but that inference now **warns**
 instead of happening silently. Passing `fs` skips it and is bitwise identical
-where the assumption holds. This is not a breaking change; an earlier v0.1.1
+where the assumption holds. This is not a breaking change; an earlier v0.2.0
 build did raise here, which broke existing callers for no gain on the common
 path.
 
@@ -1336,6 +1355,7 @@ oracle-separability study (`DEFECT_REGISTER.md`, G12).
   appended afterwards). `regsampling` and `uniform` are bit-identical.
   Note that a low `redtar` on a Cauchy bank is not painless (the same call
   reports `painless_ratio` 7.7); the bank is reported as such, as before.
+
 ### With `M` given, `audfilters` and `greenwoodfilters` build M channels
 
 - **Behavioural change:** with `M` given, the channel count came from
@@ -1345,6 +1365,7 @@ oracle-separability study (`DEFECT_REGISTER.md`, G12).
   (`audfilters(16000, 4096, fmin=100, fmax=6000, M=50)` built 49). The ratio
   now gets a relative tolerance of 1e-9 before floor(). Banks designed
   without `M` are unchanged (`DEFECT_REGISTER.md` H1).
+
 ### `filterbankconstphase` against LTFAT's own options
 
 Found while checking cool-frames' PGHI against LTFAT's `filterbankconstphase`
@@ -1404,7 +1425,7 @@ agree.
 **The torch magnitude estimator is vectorised.** It looped over coefficients in
 Python: 1.4 s against 5 ms on a 4000-sample ERB bank, and the W22 paper
 measured 14.6 s against 0.17 s per training step. The new form is
-bit-identical to the NumPy estimator in float64 (the loop differed by up to
+equal to the NumPy estimator to rounding in float64 (the loop differed by up to
 5e-10) and differentiable; its neighbour positions are float64, exact beyond
 the 2**24 samples float32 holds.
 

@@ -2,7 +2,7 @@
 test_phase_retrieval_family.py
 ==============================
 Structural unit tests for the phase-retrieval entry points, plus regression
-tests for the defects fixed in v0.1.1.
+tests for the defects fixed in v0.2.0.
 
 Two kinds of test live here.
 
@@ -10,7 +10,7 @@ Two kinds of test live here.
 meaning of each returned element, accepted keyword values, and behaviour at the
 edges (single channel, silence, one frame).
 
-*Regression tests* cover the four defects fixed in v0.1.1, each asserting the
+*Regression tests* cover the four defects fixed in v0.2.0, each asserting the
 now-correct behaviour rather than pinning the old broken one:
 
     * ``legla`` applies a real truncated projection kernel, so ``relthr`` and
@@ -292,7 +292,7 @@ def test_ls_shorter_than_l_truncates_the_output(fb):
 
 
 # ---------------------------------------------------------------------------
-# Regressions for the v0.1.1 fixes
+# Regressions for the v0.2.0 fixes
 # ---------------------------------------------------------------------------
 
 
@@ -321,7 +321,7 @@ def test_legla_with_no_truncation_reproduces_gla(fb):
 def test_relthr_controls_the_projection(fb):
     """``relthr`` is a live parameter: harder truncation, bigger departure.
 
-    Until v0.1.1 it was never read — ``legla`` was a bit-identical alias for
+    Until v0.2.0 it was never read — ``legla`` was a bit-identical alias for
     ``gla`` at every setting.  A monotone departure is the cheapest evidence
     that the kernel is actually being thresholded.
     """
@@ -345,7 +345,7 @@ def test_relthr_controls_the_projection(fb):
 def test_modtrunc_differs_from_trunc(fb):
     """``variant='modtrunc'`` zeroes the self-term, so it is a different operator.
 
-    The pre-v0.1.1 branch computed ``angle(c + (proj - c)) == angle(proj)``,
+    The pre-v0.2.0 branch computed ``angle(c + (proj - c)) == angle(proj)``,
     which is algebraically identical to ``'trunc'``.
     """
     from cool_frames.numpy.phase import legla
@@ -386,7 +386,7 @@ def test_truncation_makes_the_kernel_sparser(fb):
 def test_decolbfgs_gradient_agrees_with_finite_differences(fb):
     """The analytic gradient matches a central finite difference.
 
-    Until v0.1.1 it did not — it used ``conj(c)`` where the Wirtinger
+    Until v0.2.0 it did not — it used ``conj(c)`` where the Wirtinger
     derivative calls for ``c``, and omitted the factor the single-sided
     synthesis implies.  The consequence was not a slightly-off gradient but a
     wrong-signed one, which made L-BFGS-B abort before its first step.
@@ -433,7 +433,7 @@ def test_decolbfgs_gradient_agrees_with_finite_differences(fb):
 def test_decolbfgs_actually_iterates(fb):
     """``niter`` tracks ``maxit`` and more iterations improve the result.
 
-    The pre-v0.1.1 symptom of the gradient bug: ``scipy.optimize.minimize``
+    The pre-v0.2.0 symptom of the gradient bug: ``scipy.optimize.minimize``
     returned ``status=2`` ("ABNORMAL") with ``nit == 0`` for every ``maxit``,
     and the output was bit-identical no matter how long you asked it to run.
     """
@@ -484,7 +484,7 @@ def test_decolbfgs_handles_silence_without_warning():
 def test_spsi_takes_hz_and_a_sampling_rate(fb):
     """The natural call — constructor output straight through — is the correct one.
 
-    Until v0.1.1 ``spsi`` wanted normalised frequencies while every constructor
+    Until v0.2.0 ``spsi`` wanted normalised frequencies while every constructor
     returned Hz, and passing Hz was silently *worse than leaving the phase at
     zero* (consistency 0.50 against a 0.38 baseline).
     """
@@ -530,7 +530,7 @@ def test_spsi_rejects_frequencies_above_nyquist(fb):
 def test_gsrtisila_spsi_start_beats_a_zero_start():
     """``startphase='spsi'`` must be worth choosing over ``'zero'``.
 
-    It reads centre frequencies from the filters themselves.  Before v0.1.1 it
+    It reads centre frequencies from the filters themselves.  Before v0.2.0 it
     used ``fc[m] = m / M`` -- a ramp reaching ~0.96 cycles/sample, nearly twice
     Nyquist -- which made the "smarter" starts worse than the naive one.
 

@@ -348,7 +348,7 @@ def test_the_estimator_skips_a_side_with_zero_centre_frequency_gap():
 
 
 @pytest.mark.parametrize("tfrdiff", [False, True])
-def test_torch_estimator_equals_numpy_bitwise_and_is_vectorised(tfrdiff):
+def test_torch_estimator_equals_numpy_and_is_vectorised(tfrdiff):
     torch = pytest.importorskip("torch")
     from cool_frames.torch.phase._fbphasegradfrommag import (
         comp_filterbankneighbors as t_neighbors,
@@ -388,9 +388,9 @@ def test_torch_estimator_equals_numpy_bitwise_and_is_vectorised(tfrdiff):
             torch.as_tensor(ab), N, a_arr, M, sq, fcn, NEt, post, do_tfrdiff=tfrdiff
         )
         elapsed = time.perf_counter() - t0
-        assert np.array_equal(tgt.numpy(), tg)
-        assert np.array_equal(fgt.numpy(), fg)
-        assert np.array_equal(lgt.numpy(), lg)
+        # equal to rounding: which last bits agree depends on the processor and the library versions
+        for got, want in ((tgt, tg), (fgt, fg), (lgt, lg)):
+            np.testing.assert_allclose(got.numpy(), want, rtol=0, atol=1e-14 * np.abs(want).max())
         # the loop took 1.2-4.0 s on these banks
         assert elapsed < 0.5, elapsed
 

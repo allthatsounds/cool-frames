@@ -49,7 +49,7 @@ def reconstruct(
         - ``'spsi'``: Single-Pass Spectrogram Inversion (one pass, lower quality)
         - ``'pghi'``: phase gradient heap integration (non-iterative)
 
-        Until v0.1.1 the GLA calls here took the library default
+        Until v0.2.0 the GLA calls here took the library default
         ``real=False``, a convention mismatch that cost ~30 dB of magnitude
         accuracy; the mode is now derived from the filters (see ``real``).
     fc : array-like, optional
@@ -97,7 +97,7 @@ def reconstruct(
         # Phase gradient heap integration, estimating the phase gradients from
         # the magnitudes alone (Prusa/Balazs/Sondergaard).
         #
-        # Until v0.1.1 this branch drew `torch.rand_like(mag)` phase and
+        # Until v0.2.0 this branch drew `torch.rand_like(mag)` phase and
         # reported `converged: True` — it was random phase wearing PGHI's name,
         # bitwise identical to the 'spsi' branch below, and 57 dB worse than
         # 'gla' on magnitude error.  It then briefly raised NotImplementedError,

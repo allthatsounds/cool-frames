@@ -120,7 +120,7 @@ def rtisila(
     c : coefficients with the reconstructed phase (array, or list per channel)
     f : reconstructed signal (``Ls`` samples if given, else ``L``)
     relres : float -- ``|| |T f| - s || / ||s||`` for the full-length signal
-        the coefficients synthesise, ``T`` the analysis.  Until v0.1.1 this
+        the coefficients synthesise, ``T`` the analysis.  Until v0.2.0 this
         was ``|| |c| - s || / ||s||``, which is zero by construction; PHASERET's
         own ``rtisila`` takes the modulus of the complex difference instead,
         which measures the phase.

@@ -94,7 +94,7 @@ def freqwin(name, L: int, bw: float, *,
         # `bw` means the width at `bwrelheight` for every other window in this
         # function.  The textbook Butterworth form 1/sqrt(1 + (f/fc)^2n) puts
         # its half-power point at fc, i.e. |H| = 1/sqrt(2) there, not
-        # `bwrelheight` — so until v0.1.1 a butterworth window came out 14 %
+        # `bwrelheight` — so until v0.2.0 a butterworth window came out 14 %
         # wider than requested while gauss/roex/gammatone were accurate to
         # 0.4 %.  Rescale the cutoff so the response really does reach
         # `bwrelheight` at bw/2.

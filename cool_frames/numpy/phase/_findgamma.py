@@ -59,7 +59,7 @@ def _winwidthatheight(g: np.ndarray, atheight: float) -> float:
     ordering that ``scipy.signal.get_window`` and every other Python window
     source produces, the scan runs *up* the rising flank instead of down the
     falling one, the crossing indices pin near the peak, and the measured width
-    comes out at roughly ``gl`` for any window shape.  Through v0.1.1 that made
+    comes out at roughly ``gl`` for any window shape.  Through v0.1.0 that made
     ``pghi_findgamma(hann_vector)`` return ``Cg = 2.195`` against the
     precomputed ``Cg = 0.25645`` for the same window — 8.5x too large, silently
     — and 6.1x to 10.3x for the other tabulated shapes.  Since ``gamma``

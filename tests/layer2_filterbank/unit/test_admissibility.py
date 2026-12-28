@@ -608,7 +608,7 @@ def test_waveletfilters_lowpass_none_is_reported_as_not_a_frame():
 # `filterbankbounds` is closed-form and O(L*M), but it is the diagonal of the
 # frame operator, which equals the operator only under the painless condition.
 # Off the painless case it does not fail loudly -- it reports a plausible,
-# healthy answer.  On the pre-v0.1.1 default `waveletfilters` bank it gave
+# healthy answer.  On the pre-v0.2.0 default `waveletfilters` bank it gave
 # A = 1.658, kappa = 2.28 while `filterbankbounds_svd`, the exact eigenvalue
 # oracle, gave A = 0.
 #

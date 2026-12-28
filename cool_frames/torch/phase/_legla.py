@@ -17,7 +17,7 @@ Supported:
 
 ``relthr=0`` keeps the whole kernel and reproduces GLA's exact projection.
 
-Before v0.1.1 this module ignored ``relthr`` and ``variant`` and ran a full
+Before v0.2.0 this module ignored ``relthr`` and ``variant`` and ran a full
 projection, making ``legla`` a bit-identical alias for ``gla``.
 """
 

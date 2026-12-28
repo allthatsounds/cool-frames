@@ -2,6 +2,8 @@
 
 import os
 import sys
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _version
 from unittest.mock import MagicMock
 
 # -- Path setup ---------------------------------------------------------------
@@ -14,7 +16,10 @@ autodoc_mock_imports = ["torch"]
 project = "cool-frames"
 author = "Clara Hollomey"
 copyright = "2024–2026, Clara Hollomey / allthatsounds"
-release = "0.1.0"
+try:
+    release = _version("cool-frames")
+except PackageNotFoundError:
+    release = "unknown"
 
 # -- General configuration ----------------------------------------------------
 extensions = [

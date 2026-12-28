@@ -184,7 +184,7 @@ class TestReconstruction:
     def test_reconstruction_waveletfilters(self):
         """The default wavelet bank inverts exactly through its painless dual.
 
-        Regression test.  Until v0.1.1 ``painless`` defaulted to ``False``,
+        Regression test.  Until v0.2.0 ``painless`` defaulted to ``False``,
         the bank was 22x over its painless limit, and this round trip lost
         75 % of the signal while ``filterbankbounds`` reported a healthy
         ``kappa = 2.28``.
@@ -258,7 +258,7 @@ class TestReconstruction:
     def test_reconstruction_cqtfilters(self):
         """CQT filterbank reconstruction via the painless dual is exact.
 
-        The assertion here was ``< 1.0`` until v0.1.1, described as "we only
+        The assertion here was ``< 1.0`` until v0.2.0, described as "we only
         require the error to be < 1.0 (clearly not divergent)" on the grounds
         that kappa was about 64.  The condition number bounds the *dual's*
         norm, not the round-trip error: a painless bank round-trips to machine

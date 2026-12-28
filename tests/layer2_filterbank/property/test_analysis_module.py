@@ -135,7 +135,7 @@ class TestAnalyzeCoefficients:
 
         ``filterbank(..., stack=True)`` returns ``(N, M)`` — time down the rows,
         channels across the columns, the same convention ``plotfilterbank``
-        uses.  Until v0.1.1 ``analyze_coefficients`` read it as ``(M, N)``, so
+        uses.  Until v0.2.0 ``analyze_coefficients`` read it as ``(M, N)``, so
         every per-channel statistic was computed over time slices; this test
         asserted the wrong convention against an arbitrary random array, which
         is why it did not catch it.  Anchoring to the producer removes the

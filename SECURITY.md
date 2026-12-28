@@ -4,8 +4,8 @@
 
 | Version | Supported          |
 |---------|--------------------|
-| 0.1.x   | Yes                |
-| < 0.1   | No                 |
+| 0.2.x   | Yes                |
+| < 0.2   | No                 |
 
 ## Reporting a Vulnerability
 
@@ -27,7 +27,7 @@ or mitigation plan within **14 days**, depending on severity.
 
 - We follow **coordinated disclosure**: we will work with you to agree on a
   disclosure timeline before any public announcement.
-- Security fixes will be released as patch versions (e.g. 0.1.1) and documented
+- Security fixes will be released as patch versions (e.g. 0.2.1) and documented
   in the changelog.
 - Credit will be given to the reporter unless they prefer to remain anonymous.
 

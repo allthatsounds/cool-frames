@@ -311,7 +311,7 @@ def frame_retract(
 def retraction_gain(H: torch.Tensor, a: int, real: bool = False) -> torch.Tensor:
     """How hard the retraction has to work: the condition number it removes.
 
-    This is just ``frame_condition`` of the **un**retracted bank, but it is the
+    This is just ``frame_condition`` of the *unretracted* bank, but it is the
     quantity worth logging during training. The retracted bank's ``kappa`` is
     constant by construction and therefore tells you nothing; this one rises as
     the free parameters drift toward a rank-deficient bank, and it is the early

@@ -8,8 +8,8 @@ authors:
     email: clara.hollomey@allthatsounds.com
 repository-code: "https://github.com/allthatsounds/cool-frames"
 license: EUPL-1.2
-version: 0.1.0
-date-released: "2026-08-21"
+version: 0.2.0
+date-released: "2026-12-28"
 keywords:
   - audio
   - filterbank
