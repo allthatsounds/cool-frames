@@ -240,18 +240,28 @@ def firwin(name: str, M: int, norm: str = "inf", *,
 
 def firwin_taper(name1: str, name2: str, ratio: float,
                  M: int, norm: str = "inf") -> np.ndarray:
-    """Tapering window: flat plateau fading into *name1* shape.
+    """Tapering window: a flat section in the middle of the window *name1*.
 
-    Corresponds to ``blfilter({'hann', 'taper', ratio}, …)``.
+    LTFAT's ``firwin(name1, M, 'taper', ratio)``, and the window of
+    ``blfilter({'hann', 'taper', ratio}, …)``: *name1* at length
+    ``round(ratio * M)`` is split at its peak and ones are put in between, so
+    the window rises and falls over ``ratio * M / 2`` samples on each side and
+    ends as *name1* does (at zero for ``'hann'``).
+
+    Until 2026-12-29 the shape was evaluated on ``n / M`` in ``[0, 1)`` as if
+    that were the distance from the peak, so only one flank faded and the
+    other was cut off; its slope was half as steep as it should be, and
+    *name1* was not read at all.
 
     Parameters
     ----------
     name1 : str
-        Window name (used for taper shape description).
+        Window whose flanks are used; any name :func:`firwin` knows.
     name2 : str
         Secondary name (typically 'taper').
     ratio : float
-        Taper ratio (width of transition region relative to window length).
+        Length of the rising and the falling part together, relative to the
+        window length, in ``[0, 1]``: 1 is *name1* itself, 0 is all ones.
     M : int
         Window length.
     norm : str
@@ -260,7 +270,7 @@ def firwin_taper(name1: str, name2: str, ratio: float,
     Returns
     -------
     np.ndarray
-        Tapered window vector.
+        Tapered window vector, peak at index 0 (WPE).
 
     Examples
     --------
@@ -268,17 +278,20 @@ def firwin_taper(name1: str, name2: str, ratio: float,
     >>> w = firwin_taper('hann', 'taper', 0.2, 512)
     >>> w.shape
     (512,)
+    >>> bool(np.allclose(w[1:], w[:0:-1]))      # both flanks alike
+    True
     """
-    # Construct a taper: central plateau of width (1-ratio)*M,
-    # cosine roll-off of width ratio*M/2 on each side
-    x = _x(M)
-    plateau_half = (1.0 - ratio) / 2.0
-    g = np.ones(M)
-    transition = np.abs(x) > plateau_half
-    xt = (np.abs(x[transition]) - plateau_half) / ratio
-    g[transition] = 0.5 + 0.5 * np.cos(np.pi * xt)
-    g = np.maximum(g, 0.0)  # type: ignore[assignment]
-    return _apply_norm(g, norm, M)
+    if not 0.0 <= ratio <= 1.0:
+        raise ValueError(f"firwin_taper: the taper ratio must lie in [0, 1]; got {ratio}")
+    flanks = math.floor(M * ratio + 0.5)
+    if flanks == 0:
+        return _apply_norm(np.ones(M), norm, M)
+    flat = M - flanks
+    before = math.floor(flat / 2 + 0.5)
+    after = flat - before
+    # an odd flat section leaves the peak between two samples
+    g = firwin(name1, flanks, norm="null", shift=0.5 if before != after else 0.0)
+    return _apply_norm(np.concatenate([np.ones(before), g, np.ones(after)]), norm, M)
 
 
 def _apply_norm(g: np.ndarray, norm: str, M: int) -> np.ndarray:

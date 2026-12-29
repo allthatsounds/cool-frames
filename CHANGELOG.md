@@ -47,6 +47,13 @@ produce different (and correct) numbers — and two are **breaking API changes**
 
 ### Fixed
 
+- **`blfilter(['hann', 'taper', ratio], ...)` is symmetric about its centre.**
+  The tapering window faded on one side only and was cut off on the other, its
+  slope was half as steep as documented, and the name of the window was not
+  read. It is now LTFAT's `firwin(name, M, 'taper', ratio)`: the flanks of the
+  named window with ones in between. The designers (`audfilters`,
+  `cqtfilters`, `greenwoodfilters`, ...) do not use it and are unchanged.
+
 - **`filterbankconstphase` says so when it falls back to zero phase
   gradients.** `sqtfr` is documented as required on the magnitude path, and
   omitting it has always been a documented fallback rather than an error: the
