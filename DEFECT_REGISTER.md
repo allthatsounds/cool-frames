@@ -717,6 +717,16 @@ that never reached this repository. Regression test:
 
 The same clone had also removed the last two non-strict xfail markers of the kind listed under G1-G11 ("FISTA step size depends on frame bound B which is underestimated", in `test_prop_sparse_solvers.py`), which stood for the frame-bound defect fixed on 2026-06-12. They are removed here too. The two FISTA tests skip until the sparse solvers exist; when they do, a failure will show.
 
+## Found while building an equaliser from a tight bank, 2026-12-29
+
+Regression test: `tests/regressions/test_taper_window_2026_12_29.py`.
+
+| # | Area | Defect | Was → is |
+|---|---|---|---|
+| T1 | `filters/_firwin.py` (`firwin_taper`), through it `filters/_filters.py` (`blfilter`) | The window is stored peak first, but its shape was evaluated on `n / M` in [0, 1) as if that were the distance from the peak: one flank faded, the other was cut off. The roll-off was spread over twice its width, and the window's name was not read. `firwin_taper('hann', 'taper', 0.5, 16)` was `1 1 1 1 1 .96 .85 .69 .5 .31 .15 .04 0 .04 .15 .31` | LTFAT's construction (`firwin(..., 'taper', t)`): the named window at length `round(t M)`, split at its peak, with ones in between; the same call gives `1 1 1 1 1 .85 .5 .15 0 .15 .5 .85 1 1 1 1`. A ratio outside [0, 1] raises |
+
+Open: `_make_direct_filter` (`filters/_cqtfilters.py`) builds its own Hann taper for the designers' DC and Nyquist complements. It is symmetric, but it too divides by the ratio where half the ratio is the flank's width, so it ends at half height and the complement has a step there. `_waveletfilters.py`'s admissibility rule counts on the bins this keeps. Reconstruction is not affected; the edge channels decay slowly in time. Not changed, since it would change every designer's edge channels.
+
 ## Found comparing `filterbankconstphase` with LTFAT, 2026-09-25
 
 Checked against LTFAT 2.6.0's `filterbankconstphase.m`,

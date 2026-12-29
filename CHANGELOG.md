@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- Fixed: centre frequencies of `waveletfilters(freqrange='complex')` belonged to other channels; negative channels of `warpedfilters(freqrange='complex')` on warps defined at zero; a crash of the phase gradient on empty channels; short single-sided banks taken for two-sided; the real part returned for complex signals by `ifilterbankiter` and `filterbankiter`; the torch `pcg` preconditioner; banks of modulated FIR filters in the iterative inverse and in the torch synthesis ; the support of negative wavelets; narrow channels of warped banks at short lengths (`DEFECT_REGISTER.md`, N1 to N10).
+- Fixed: centre frequencies of `waveletfilters(freqrange='complex')` belonged to other channels; negative channels of `warpedfilters(freqrange='complex')` on warps defined at zero; a crash of the phase gradient on empty channels; short single-sided banks taken for two-sided; the real part returned for complex signals by `ifilterbankiter` and `filterbankiter`; the torch `pcg` preconditioner; banks of modulated FIR filters in the iterative inverse and in the torch synthesis; the support of negative wavelets; narrow channels of warped banks at short lengths (`DEFECT_REGISTER.md`, N1 to N10).
+- **`blfilter(['hann', 'taper', ratio], ...)` is symmetric about its centre.**
+  The tapering window faded on one side only and was cut off on the other, its
+  slope was half as steep as documented, and the name of the window was not
+  read. It is now LTFAT's `firwin(name, M, 'taper', ratio)`: the flanks of the
+  named window with ones in between. The designers (`audfilters`,
+  `cqtfilters`, `greenwoodfilters`, ...) do not use it and are unchanged.
 
 ## 0.2.0 — 2026-12-29
 
