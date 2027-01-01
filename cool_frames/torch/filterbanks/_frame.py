@@ -11,6 +11,8 @@ CPU automatically and the results are placed back on the original device.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import torch
 
@@ -471,7 +473,7 @@ def filterbankiter(
         return out.reshape(-1).to(torch.complex128)
 
     # Preconditioner
-    precond = None
+    precond: Callable[[torch.Tensor], torch.Tensor] | None = None
     if alg == "pcg":
         try:
             resp = filterbankresponse(g, a, L, real=real)
@@ -480,9 +482,10 @@ def filterbankiter(
 
             # The response is the frame operator's diagonal per DFT bin, so it
             # is applied there, as in the NumPy twin (DEFECT_REGISTER 17).
-            def precond(v: torch.Tensor) -> torch.Tensor:
+            def _apply_precond(v: torch.Tensor) -> torch.Tensor:
                 return torch.fft.ifft(inv_resp * torch.fft.fft(v))
 
+            precond = _apply_precond
         except Exception:
             precond = None
 
