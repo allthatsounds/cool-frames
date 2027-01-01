@@ -21,6 +21,7 @@ from ._edge_filters import (
     build_complement_lowpass,
     edge_params_from_geometry,
 )
+from ._filters import mirror_channel
 from ._freqwavelet import freqwavelet
 from ._painless import ALIAS_TOL, aliasing, nonzero_support, painless_length
 
@@ -996,8 +997,19 @@ def waveletfilters(
         )
         if not isinstance(gout_neg, list):
             gout_neg = [gout_neg]
+        # Built as the mirror images of their positive twins, as the warped
+        # banks' are: evaluated on their own they cut the support one bin off
+        # at each end.
+        for _k, _neg in enumerate(gout_neg):
+            _delay = _neg["delay"]
+            gout_neg[_k] = {**mirror_channel(gout[len(gout) - 1 - _k]), "delay": _delay}
+            info_neg["foff"][_k] = gout_neg[_k]["foff"](L)
+            info_neg["fsupp"][_k] = len(gout_neg[_k]["H"](L)) + 1
         gout = gout + gout_neg
-        info = _merge_info(info_neg, info, prepend=False)
+        # In the order of ``gout``: positive wavelets first.  With the two
+        # infos swapped, every centre frequency, offset and time-frequency
+        # ratio belonged to another channel (DEFECT_REGISTER N1).
+        info = _merge_info(info, info_neg, prepend=False)
 
     # Generate lowpass filters
     if lowpass == "single":

@@ -592,6 +592,8 @@ def comp_ifilterbank_td(
 
     # Output allocation
     dtype_out = c[0].dtype
+    for t in [*c, *g_td]:
+        dtype_out = torch.promote_types(dtype_out, t.dtype)
     f = torch.zeros(Ls, W, dtype=dtype_out, device=device)
 
     # skipOut = a * (filtLen - 1) + skip (starting position after upsampling+convolution)
@@ -632,6 +634,10 @@ def comp_ifilterbank_td(
         # So I need: torch.conv1d(x, flip(h_rev)) = numpy.convolve(x, h_rev)
         h_rev = torch.conj(h.flip(0))  # h_rev = conj(flipped h)
         h_rev_flipped = h_rev.flip(0)  # Flip again for torch conv1d
+        # conv1d takes no mixed operands: a complex filter with real
+        # coefficients, or the reverse, raised.
+        cup = cup.to(dtype_out)
+        h_rev_flipped = h_rev_flipped.to(dtype_out)
 
         so = int(skipOut[m])
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: centre frequencies of `waveletfilters(freqrange='complex')` belonged to other channels; negative channels of `warpedfilters(freqrange='complex')` on warps defined at zero; a crash of the phase gradient on empty channels; short single-sided banks taken for two-sided; the real part returned for complex signals by `ifilterbankiter` and `filterbankiter`; the torch `pcg` preconditioner; banks of modulated FIR filters in the iterative inverse and in the torch synthesis ; the support of negative wavelets; narrow channels of warped banks at short lengths (`DEFECT_REGISTER.md`, N1 to N10).
+
 ## 0.2.0 — 2026-12-29
 
 **In short.** Update if you use phase reconstruction, reassignment, wavelet,

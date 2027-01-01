@@ -362,6 +362,8 @@ def ifilterbankiter(
             )
             break
 
+    if np.iscomplexobj(xr_np):
+        out_dtype = torch.complex64 if out_dtype == torch.float32 else torch.complex128
     xr = torch.as_tensor(xr_np, dtype=out_dtype, device=device)
     return xr, relres, niter
 
@@ -452,12 +454,16 @@ def filterbankiter(
     # projection rather than F*F: with Ls < L the iteration diverged (relres
     # 399.7 after 60 iterations, against NumPy's 8.5e-11 in 17).  With Ls == L
     # the slice was a no-op, which is why it went unnoticed.
+    _complex_signal = bool(torch.is_complex(f)) and not real
+
     def _apply_frame_op(x_vec: torch.Tensor) -> torch.Tensor:
-        x_sig = x_vec
+        # A two-sided bank represents complex signals; dropping the imaginary
+        # part here returned the analysis of the real part only.
+        x_sig = x_vec if _complex_signal else x_vec.real
         if mono:
-            c_tmp = _filterbank(x_sig.real, g, a, L)
+            c_tmp = _filterbank(x_sig, g, a, L)
         else:
-            c_tmp = _filterbank(x_sig.real.unsqueeze(1), g, a, L)
+            c_tmp = _filterbank(x_sig.unsqueeze(1), g, a, L)
         if real:
             out = 2.0 * _ifilterbank(c_tmp, g, a, Ls=L, real=False).real
         else:
@@ -470,14 +476,20 @@ def filterbankiter(
         try:
             resp = filterbankresponse(g, a, L, real=real)
             resp_safe = torch.where(resp.abs() < 1e-14, torch.ones_like(resp), resp)
-            precond = (1.0 / resp_safe).to(torch.complex128)
+            inv_resp = (1.0 / resp_safe).to(torch.complex128)
+
+            # The response is the frame operator's diagonal per DFT bin, so it
+            # is applied there, as in the NumPy twin (DEFECT_REGISTER 17).
+            def precond(v: torch.Tensor) -> torch.Tensor:
+                return torch.fft.ifft(inv_resp * torch.fft.fft(v))
+
         except Exception:
             precond = None
 
     # CG iteration
     x = torch.zeros(L, dtype=torch.complex128, device=device)
     r = b.clone()
-    z = (precond * r) if precond is not None else r.clone()
+    z = precond(r) if precond is not None else r.clone()
     p = z.clone()
     rz = torch.vdot(r, z).real
 
@@ -500,7 +512,7 @@ def filterbankiter(
         if relres_k < tol:
             break
 
-        z_new = (precond * r) if precond is not None else r.clone()
+        z_new = precond(r) if precond is not None else r.clone()
         rz_new = torch.vdot(r, z_new).real
         if abs(rz.item()) < 1e-30:
             break
@@ -509,7 +521,8 @@ def filterbankiter(
         rz = rz_new
 
     # Compute c = F x
-    x_real = x.real[:Ls] if Ls <= L else x.real
+    x_real = x if _complex_signal else x.real
+    x_real = x_real[:Ls] if Ls <= L else x_real
     if mono:
         c_out = _filterbank(x_real, g, a, L)
     else:

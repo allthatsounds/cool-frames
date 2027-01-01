@@ -87,6 +87,15 @@ def _parse_filter_varargs(args):
 # blfilter – band-limited filter
 # ---------------------------------------------------------------------------
 
+def mirror_channel(gm: dict) -> dict:
+    """The same filter at the negative frequency: bin k moves to bin -k."""
+    H_pos, foff_pos = gm["H"], gm["foff"]
+    out = dict(gm)
+    out["H"] = lambda L: np.asarray(H_pos(L))[::-1].copy()
+    out["foff"] = lambda L: -(int(foff_pos(L)) + len(H_pos(L)) - 1)
+    return out
+
+
 def blfilter(winname, fsupp: float, fc: float = 0.0, *args,
              fs: float | None = None,
              norm: str = "energy",

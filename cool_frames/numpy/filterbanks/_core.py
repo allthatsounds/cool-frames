@@ -102,28 +102,39 @@ def filterbank(f, g: list[dict], a, L: int | None = None, stack: bool = False):
 
 
 def _negative_frequency_ratio(g_ready: list, L: int) -> float:
-    """Energy on the negative-frequency half, relative to the positive half.
+    """Energy of the channels lying at negative frequencies, relative to the rest.
 
     Used to detect an analysis/synthesis convention mismatch.  Measured on the
     *filters*, not on the reconstructed spectrum: until v0.2.0 the check used
     the latter, where a single-sided ERB bank scores 0.383 and two-sided banks
-    0.28-1.0 — overlapping ranges, so the flagship ``audfilters`` bank slipped
+    0.28-1.0 -- overlapping ranges, so the flagship ``audfilters`` bank slipped
     past the 0.3 threshold and reconstructed with 46 % error in silence.
 
-    On the filters themselves the two families separate cleanly::
+    Only channels that hold at least 90 % of their energy on one side count.
+    The others straddle DC or Nyquist, as an edge complement or a very low
+    channel does in either convention, and say nothing about it.  Counted bin
+    by bin, they dominated at short lengths, where a channel is a few bins
+    wide: ``greenwoodfilters(16000, 512, sampling='uniform')`` was taken for
+    two-sided and the iterative inverse was 19 % wrong (DEFECT_REGISTER N4).
 
-        single-sided (aud, cqt, gab, wavelet)               0.007 - 0.122
-        two-sided (gab real=False, warped/wavelet complex)  0.590 - 1.000
-
-    so a 0.3 threshold has a factor-of-five margin on both sides.
+    Single-sided banks score near 0, two-sided banks near 1; the threshold
+    is 0.3.
     """
     half = L // 2
     pos = neg = 0.0
     for gm in g_ready:
         H = gm.get("H")
         if H is None:
-            # A time-domain (FIR) filter is real, hence two-sided.
-            return 1.0
+            # A time-domain (FIR) filter: two-sided if its impulse response is
+            # real.  A modulated one (``firfilter`` with ``fc != 0``) is complex
+            # and lies on one side like any other (DEFECT_REGISTER N7).
+            h = np.asarray(gm["h"])
+            if not np.any(np.imag(h)):
+                if h.size > 1 and np.count_nonzero(h) > 1 and _is_lowpass(h):
+                    continue
+                return 1.0
+            H = np.fft.fft(h, L)
+            gm = {"foff": 0}
         H = np.asarray(H)
         if H.size == 0:
             continue  # an empty channel carries no energy on either side
@@ -132,21 +143,30 @@ def _negative_frequency_ratio(g_ready: list, L: int) -> float:
         mag2 = np.abs(H) ** 2
         p_m = float(np.sum(mag2[(idx >= 1) & (idx < half)]))
         n_m = float(np.sum(mag2[idx > half]))
-        if _mirror_symmetric(p_m, n_m):
-            # A DC or Nyquist complement straddles its edge and carries the
-            # same energy on both sides in single- and two-sided banks alike,
-            # so it says nothing about the convention.  In a very sparse bank
-            # it dominated the sum: greenwoodfilters(16000, 512, M=4) read
-            # 0.47 and warned while reconstructing to 5e-16.
+        if min(p_m, n_m) > 0.1 * (p_m + n_m):
             continue
-        pos += p_m
-        neg += n_m
+        if p_m >= n_m:
+            pos += p_m + n_m
+        else:
+            neg += p_m + n_m
     return neg / max(pos, 1e-30)
 
 
-def _mirror_symmetric(p_m: float, n_m: float) -> bool:
-    """A channel with (nearly) equal energy on both sides of DC."""
-    return p_m > 0 and n_m > 0 and abs(p_m - n_m) <= 0.1 * (p_m + n_m)
+def _is_lowpass(h: np.ndarray) -> bool:
+    """A real filter at DC or Nyquist, which single-sided banks have too."""
+    dc, nyq = abs(np.sum(h)), abs(np.sum(h * (-1.0) ** np.arange(h.size)))
+    return bool(max(dc, nyq) > 0.9 * np.sum(np.abs(h)))
+
+
+def _real_if_real(x: np.ndarray, real: bool) -> np.ndarray:
+    """The solution as a real array, unless it is a complex signal.
+
+    A two-sided bank represents complex signals, and the iterative solvers
+    returned only their real part, with no warning (DEFECT_REGISTER N5).
+    """
+    if real or float(np.linalg.norm(x.imag)) <= 1e-8 * float(np.linalg.norm(x)):
+        return np.real(x)
+    return x
 
 
 def filterbank_is_real(g: list[dict], a, L: int) -> bool:
@@ -420,10 +440,10 @@ def ifilterbankiter(
             gd = filterbankdual(g, a, L)
         else:
             gd = filterbankdual(g, a, L, real=False)
-        x_full = np.real(np.asarray(ifilterbank(c, gd, a, L, real=real))).astype(complex).ravel()
+        x_full = np.asarray(ifilterbank(c, gd, a, L, real=real)).astype(complex).ravel()
         rr = _analysis_relres(x_full)
         if rr <= tol:
-            xr = np.real(x_full)
+            xr = _real_if_real(x_full, real)
             if Ls is not None and Ls <= L:
                 xr = xr[:Ls]
             if dtype is not None:
@@ -532,7 +552,7 @@ def ifilterbankiter(
     # on the complex CG iterate `x` while `np.real(x)` was returned, so the
     # function could report a converged 3.2e-07 for a signal whose true
     # residual was 0.226.
-    x_real = np.real(x)
+    x_real = _real_if_real(x, real)
     relres_final = _analysis_relres(x_real.astype(complex))
 
     xr = x_real[:Ls] if (Ls is not None and Ls <= L) else x_real
@@ -607,7 +627,8 @@ def filterbankiter(
     """
     from ._frame import filterbankresponse
 
-    f = np.asarray(f, dtype=np.float64)
+    f = np.asarray(f)
+    f = f.astype(np.complex128 if np.iscomplexobj(f) else np.float64)
     mono = f.ndim == 1
     if mono:
         f = f[:, np.newaxis]
@@ -700,7 +721,8 @@ def filterbankiter(
         z = z_new
 
     # Compute coefficients c = F x
-    x_real = np.real(x)[:Ls] if Ls <= L else np.real(x)
+    x_real = _real_if_real(x, real)
+    x_real = x_real[:Ls] if Ls <= L else x_real
     c_out = filterbank(x_real, g, a, L)
     return c_out, relres_final, niter
 

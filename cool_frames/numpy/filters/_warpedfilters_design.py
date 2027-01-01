@@ -20,6 +20,7 @@ from ._edge_filters import (
     build_complement_lowpass,
 )
 from ._firwin import firwin_eval
+from ._filters import mirror_channel
 from ._warpedfilters import warpedblfilter
 
 # ---------------------------------------------------------------------------
@@ -256,6 +257,14 @@ def warpedfilters(
         inner_indices += list(range(M, len(fc_arr)))
 
     for idx in inner_indices:
+        if idx >= M:
+            # A negative channel is by design the mirror image of its positive
+            # twin, so it is built as one.
+            # Evaluating an odd warp below zero gives the same response except
+            # for one bin at the edge of the support, where flooring cuts the
+            # other end (DEFECT_REGISTER N2).
+            g[idx] = mirror_channel(g[2 * M - 2 - idx])  # type: ignore[arg-type]
+            continue
         g[idx] = warpedblfilter(
             window,
             bwmul * 2,

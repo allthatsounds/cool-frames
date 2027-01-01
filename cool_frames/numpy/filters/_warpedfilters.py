@@ -20,6 +20,7 @@ import math
 import numpy as np
 
 from ..core._core import modcent
+from ._filters import mirror_channel
 from ._firwin import firwin_eval
 
 # ---------------------------------------------------------------------------
@@ -84,14 +85,16 @@ def comp_warpedfoff(fc: float, bw: float, fs: float, L: int,
         # negative-fc channel and its positive twin differ by 0.18 (median,
         # relative L2, after mirroring) and a shift search finds a uniform
         # -1 bin offset on all 32 pairs; with it restored the two agree to
-        # 0.0 exactly.  The positive branch's ``+1`` genuinely is 1-based and
-        # is correctly dropped below.
+        # 0.0 exactly.
         foff = -math.floor(scaletofreq(fcscale + 0.5 * bw) / fs * L) + 1
     else:
         fcscale = freqtoscale(fc)
         # MATLAB: foff = floor(scaletofreq(fcscale-.5*bw)/fs*L)+1
-        # Convert to 0-based: the +1 in MATLAB makes it 1-based → 0-based is floor(...)
-        foff = math.floor(scaletofreq(fcscale - 0.5 * bw) / fs * L)
+        # ``foff`` counts bins from DC in LTFAT too, so the +1 is not an
+        # indexing offset: it is the first bin inside the support.  Without it
+        # the channel stored the bin below its support and lost its top bin
+        # (DEFECT_REGISTER N10).
+        foff = math.floor(scaletofreq(fcscale - 0.5 * bw) / fs * L) + 1
 
     return foff  # type: ignore[no-any-return]
 
@@ -124,6 +127,7 @@ def comp_warpedfreqresponse(winname: str, fc: float, bw: float,
     H : 1-D ndarray – truncated transfer function
     """
     fc_was_negative = fc < 0
+    fc_signed = fc
 
     if fc_was_negative and do_symmetric:
         fc = -fc
@@ -146,7 +150,10 @@ def comp_warpedfreqresponse(winname: str, fc: float, bw: float,
     bins_hi = (bins_hi - fcscale) / bw
 
     # Frequency offset (0-based)
-    pos_lo = comp_warpedfoff(fc if not fc_was_negative else -fc, bw, fs, L,
+    # (``fc_signed``: on a warp that is defined below zero ``fc`` is still
+    # negative here, and negating it placed the window at +|fc|;
+    # DEFECT_REGISTER N2.)
+    pos_lo = comp_warpedfoff(fc_signed, bw, fs, L,
                              freqtoscale, scaletofreq, do_symmetric)
 
     # Upper extent.
@@ -178,8 +185,11 @@ def comp_warpedfreqresponse(winname: str, fc: float, bw: float,
     #
     # Wrapping into [0, 1) restores the symmetric window, because the
     # whole-point-even window is even about 0.5 (mod 1 maps -0.4 to 0.6).
-    win_lo = firwin_eval(winname, np.mod(bins_lo, 1.0))
-    win_hi = firwin_eval(winname, np.mod(bins_hi, 1.0))
+    #
+    # Only inside the window, though: one window width further out the wrapped
+    # position is the peak again.
+    win_lo = firwin_eval(winname, np.mod(bins_lo, 1.0)) * (np.abs(bins_lo) <= 0.5)
+    win_hi = firwin_eval(winname, np.mod(bins_hi, 1.0)) * (np.abs(bins_hi) <= 0.5)
 
     H = win_lo + win_hi
     H = np.nan_to_num(H, nan=0.0)
@@ -192,6 +202,8 @@ def comp_warpedfreqresponse(winname: str, fc: float, bw: float,
 
     # Truncate: compute the upper index in the shifted domain
     upidx = int(modcent(pos_hi - pos_lo, L))
+    if not (fc_was_negative and do_symmetric):
+        upidx += 1  # pos_hi is the last bin inside the support
     H = H[:upidx]
 
     if fc_was_negative and do_symmetric:
@@ -266,6 +278,13 @@ def warpedblfilter(winname: str, fsupp: float, fc: float, *,
     """
     if freqtoscale is None or scaletofreq is None:
         raise ValueError("freqtoscale and scaletofreq must be provided")
+
+    if fc < 0 and do_symmetric:
+        # By definition the mirror image of the filter at +abs(fc).
+        return mirror_channel(warpedblfilter(
+            winname, fsupp, -fc, fs=fs, freqtoscale=freqtoscale, scaletofreq=scaletofreq,
+            norm=norm, delay=delay, scal=scal, do_symmetric=True,
+        ))
 
     # The response is a pure function of L, and a designer evaluates it
     # several times at one length (the complements sum the inner bank, the

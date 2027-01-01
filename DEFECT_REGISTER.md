@@ -746,6 +746,25 @@ newest; the defect was there with both. Regression test:
 |---|---|---|---|
 | R1 | `operators/_framemul.py`, torch equivalent | `framemuleigs`, complex symbol or unequal frames: above L = 200 ARPACK gave complex vectors to `framemul`, which in real mode drops the imaginary part of its result, so the operator was not linear. Torch symmetrised every multiplier | leading eigenvalue 1.830 (ERB bank, L = 864) → 1.728, the full matrix's; real and complex symbols and unequal frames agree with it to 1e-7 in both backends |
 
+## Found by running the frame identities over all designers, 2027-01-01
+
+The identity battery of research paper W42: every designer over its discrete
+options, each bank checked against the frame identities and a few design
+identities. Regression test: `tests/regressions/test_two_sided_banks_2027_01_01.py`.
+
+| # | Area | Defect | Was → is |
+|---|---|---|---|
+| N1 | `filters/_waveletfilters.py` | With `freqrange='complex'` the filters were ordered positive, negative and their `info` negative, positive, so `fc`, and every per-channel quantity in `info`, belonged to another channel. Reconstruction does not use `fc` and stayed exact | default bank at 16 kHz: 1 of 179 centre frequencies right, a +1000 Hz tone in a channel labelled -399 Hz → all right |
+| N2 | `filters/_warpedfilters.py`, `_warpedfilters_design.py` | With `freqrange='complex'` and a warp that is defined at zero (ERB, linear), the window of a negative channel was placed at +abs(fc). The audit's item 2 had covered warps that diverge at zero | ERB warp, 66 channels: all 32 negative channels differed from the mirror image of their twin (relative error about 1) → built as the mirror image, bitwise |
+| N3 | `phase/_phasegrad.py` | A channel narrower than one DFT bin is empty (G10), and the phase gradient indexed into it | `waveletfilters(16000, 384)`: `IndexError` from the phase gradient and reassignment → runs |
+| N4 | `filterbanks/_core.py` | The convention check summed energy bin by bin, so the skirts of very low channels counted as negative frequencies | `greenwoodfilters(16000, 512, sampling='uniform')` taken for two-sided, `ifilterbankiter` 19 % wrong → recognised, exact |
+| N5 | `filterbanks/_core.py`, torch equivalents | `ifilterbankiter` and `filterbankiter` returned the real part of a complex solution without a warning | complex signal through a two-sided bank: error 0.75 → 1e-15; real signals still give real arrays |
+| N6 | `torch/filterbanks/_frame.py` | `filterbankiter(alg='pcg')` kept defect 17 (a frequency-domain diagonal applied to a time-domain residual) after the NumPy twin was fixed | applied in the Fourier domain |
+| N7 | `filterbanks/_core.py` | The convention check took every FIR filter for two-sided; a modulated one is complex and single-sided | `ifilterbankiter` on a bank of 9 modulated Hann filters 7 % wrong → exact |
+| N8 | `torch/filterbanks/_core.py`, `torch/core/_core.py` | FIR synthesis was not folded with `real=True`, the default, and raised when filter and coefficients had different types. Defect 4's test used `real=False` | `RuntimeError` or the unfolded signal → equals NumPy |
+| N9 | `filters/_freqwavelet.py`, `_waveletfilters.py` | The support of a negative wavelet was clamped to end at DC, so every negative channel stored its tail down to bin 0 and needed a smaller hop than its positive twin | `waveletfilters(16000, 384, fmin=300, bins=6, freqrange='complex')`: hop 18 against 27 at 767 Hz, and with it another gain → built as the mirror image |
+| N10 | `filters/_warpedfilters.py` | The support of every channel was stored one bin too low: it held the bin below the support and lost its top bin. The window was evaluated periodically, so in very narrow channels the bin outside got the weight of the peak | ERB warp, L = 256, channel at 164 Hz (bin 2.6) peaked at bin 1 → at its centre |
+
 ## Minor, recorded for completeness
 
 - `filterbankconstphase`'s `usedmask` — computed and discarded since v0.1.0 —

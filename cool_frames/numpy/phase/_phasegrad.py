@@ -120,6 +120,8 @@ def comp_phasegradfilters(g: list[dict], a, L: int) -> tuple[list[dict], list[di
                 # L/2 only when the support contains that bin, and that is
                 # precisely the straddling case, where zeroing it would remove
                 # the centre of the very channel being measured.
+                if n_h == 0:
+                    return H_vals  # narrower than a bin: nothing to weight
                 k_cent = np.arange(fo_v, fo_v + n_h).astype(float)
                 k_cent -= L_ * np.round(0.5 * (k_cent[0] + k_cent[-1]) / L_)
                 return k_cent * H_vals
@@ -135,6 +137,8 @@ def comp_phasegradfilters(g: list[dict], a, L: int) -> tuple[list[dict], list[di
                 """
                 H_vals = np.asarray(_eval_H(H_c, L_), dtype=complex)
                 n_h = len(H_vals)
+                if n_h == 0:
+                    return np.zeros(0)  # an empty channel (DEFECT_REGISTER N3)
                 # fftindex(Lg, 0): centered indices of length n_h, Nyquist=0
                 n_idx = np.arange(n_h, dtype=float)
                 nyq_n = n_h // 2

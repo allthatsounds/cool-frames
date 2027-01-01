@@ -395,10 +395,6 @@ def ifilterbank(
         if out_td.dim() == 1:
             out_td = out_td.unsqueeze(1)
 
-        if not (m_fft or m_fftbl):
-            # Pure-FIR bank: nothing to combine with.
-            return out_td.squeeze(1) if W == 1 else out_td
-
     F = torch.zeros(L, W, dtype=cdtype, device=device)
 
     # Full-length FFT synthesis
@@ -435,27 +431,18 @@ def ifilterbank(
     # `_negative_frequency_ratio` for the measurements that motivated the
     # change.  The old spectrum-based test missed the flagship `audfilters`
     # bank, letting a 46 % reconstruction error pass in silence.
-    half = L // 2
-    pos = neg = 0.0
-    two_sided = False
-    for gm in g_ready:
-        H = gm.get("H")
-        if H is None:
-            two_sided = True  # a time-domain (FIR) filter is real, hence two-sided
-            break
-        if H.numel() == 0:
-            continue  # an empty channel carries no energy on either side
-        foff = int(gm.get("foff", 0) or 0)
-        idx = (foff + np.arange(H.numel())) % L
-        mag2 = (torch.abs(H.detach()) ** 2).cpu().numpy()
-        p_m = float(np.sum(mag2[(idx >= 1) & (idx < half)]))
-        n_m = float(np.sum(mag2[idx > half]))
-        # a DC / Nyquist complement is mirror-symmetric in either convention
-        if p_m > 0 and n_m > 0 and abs(p_m - n_m) <= 0.1 * (p_m + n_m):
-            continue
-        pos += p_m
-        neg += n_m
-    ratio = 1.0 if two_sided else neg / max(pos, 1e-30)
+    from ...numpy.filterbanks._core import _negative_frequency_ratio
+
+    ratio = _negative_frequency_ratio(
+        [
+            {
+                k: (v.detach().cpu().numpy() if isinstance(v, torch.Tensor) else v)
+                for k, v in gm.items()
+            }
+            for gm in g_ready
+        ],
+        L,
+    )
 
     if real and ratio > 0.3:
         warnings.warn(
@@ -479,14 +466,13 @@ def ifilterbank(
     else:
         out = torch.fft.ifft(F, dim=0)
 
-    # Add the time-domain channels' contribution (see the note above).
+    # Add the time-domain channels' contribution (see the note above), folded
+    # like the rest: until 2027-01-01 it was added unfolded, so a bank with FIR
+    # channels was wrong in the default mode ``real=True`` (DEFECT_REGISTER N8).
     if out_td is not None:
         n = min(out.shape[0], out_td.shape[0])
         td = out_td[:n]
-        if not torch.is_complex(out) and torch.is_complex(td):
-            td = td.real
-        elif torch.is_complex(out) and not torch.is_complex(td):
-            td = td.to(out.dtype)
+        td = 2.0 * (td.real if torch.is_complex(td) else td) if real else td.to(out.dtype)
         out = out.clone()
         out[:n] = out[:n] + td
 

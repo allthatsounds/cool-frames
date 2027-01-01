@@ -204,6 +204,13 @@ def freqwavelet(
     fsupp[3, :] = np.minimum(fs, (fsupp_[3] / basedil) / scale)
 
     if negative:
+        # All five points lie below zero here.  Clamping them as above put the
+        # edge nearest to DC at DC itself, so every negative wavelet kept its
+        # tail down to bin 0 (DEFECT_REGISTER N9).
+        edges = np.asarray(fsupp_, dtype=float).reshape(5, 1) / basedil / np.asarray(scale).reshape(1, -1)
+        fsupp = np.clip(edges, -fs, 0.0)
+        if efsuppthr <= 0:
+            fsupp[0, :], fsupp[4, :] = 0.0, -fs
         fsupp = fsupp[::-1, :]  # type: ignore[assignment]
 
     fsuppL_all = _fsuppL(fsupp, fs, L)
